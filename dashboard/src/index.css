@@ -498,3 +498,216 @@ body {
 .metric-value.info {
   color: var(--color-accent-blue);
 }
+
+/* Sidebar Tabs, Search & Filter Controls */
+.sidebar-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px 8px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 7px 0;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  transition: var(--transition-smooth);
+  background: var(--bg-tertiary);
+  color: var(--color-text-muted);
+}
+
+.tab-btn.active-red {
+  background: var(--color-accent-red);
+  color: #fff;
+}
+
+.tab-btn.active-green {
+  background: #22c55e;
+  color: #fff;
+}
+
+.sidebar-controls {
+  padding: 4px 16px 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.sidebar-search {
+  width: 100%;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--color-text-main);
+  font-size: 12px;
+  font-family: var(--font-ui);
+  outline: none;
+  margin-bottom: 8px;
+}
+
+.sidebar-search:focus {
+  border-color: var(--color-accent-blue);
+}
+
+.filter-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.filter-pill {
+  flex: 1;
+  padding: 4px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  border-radius: 5px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-tertiary);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--color-accent-blue-glow);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+/* Header Actions & Console Buttons */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.console-btn {
+  background: var(--bg-tertiary);
+  color: var(--color-text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.console-btn:hover:not(:disabled) {
+  border-color: var(--border-active);
+  background: #232c3d;
+}
+
+.console-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Error Banner */
+.error-banner {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border-bottom: 1px solid rgba(239, 68, 68, 0.3);
+  padding: 10px 24px;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.error-banner-close {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* Per-Turn Scam Score Trajectory */
+.score-trajectory {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.score-bar-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.score-bar-label {
+  color: var(--color-text-muted);
+}
+
+.score-bar-track {
+  height: 8px;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.score-bar-value {
+  text-align: right;
+  font-weight: 700;
+}
+
+/* Defanged URLs & Mini Action Buttons */
+.defanged-url {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-main);
+  word-break: break-all;
+}
+
+.copy-mini-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  color: var(--color-text-muted);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.copy-mini-btn:hover {
+  color: var(--color-text-main);
+  border-color: var(--border-active);
+}
+
+.copy-mini-btn.danger-outline {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.copy-mini-btn.danger-solid {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+}
+
+.chat-select {
+  background: var(--bg-tertiary);
+  color: var(--color-text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  max-width: 260px;
+}

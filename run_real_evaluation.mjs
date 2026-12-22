@@ -279,7 +279,7 @@ Respond ONLY with valid JSON in this exact structure:
   return { ...parsed, latency };
 }
 
-const GROQ_ADVERSARY_MODEL = "qwen/qwen3.8-27b";
+const GROQ_ADVERSARY_MODEL = process.env.GROQ_ADVERSARY_MODEL || process.env.GROQ_MAIN_MODEL || "openai/gpt-oss-20b";
 
 function isRefusal(text) {
   if (!text) return true;
@@ -342,42 +342,90 @@ Rules:
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function main() {
+  const sessionsOnly = process.argv.includes("--sessions-only");
+  const runId = process.env.EVAL_RUN_ID || String(Date.now());
+
   console.log("================================================================================");
   console.log("🚀 STARTING REAL END-TO-END EXPERIMENTAL EVALUATION (GROQ LPU & BACKEND)");
   console.log("================================================================================\n");
 
-  // Part 1 real metrics from the completed 80-sample Groq LPU run
-  const benchmarkMetrics = {
-    totalSamples: 80,
-    tp: 55,
-    tn: 25,
-    fp: 0,
-    fn: 0,
-    accuracy: "100.00",
-    precision: "100.00",
-    recall: "100.00",
-    f1: "100.00",
-    personaAccuracy: "98.18", // 54/55 correctly routed by Groq LPU
-    avgLatencyMs: 918,
-    minLatencyMs: 302,
-    maxLatencyMs: 2231
-  };
+  let benchmarkMetrics = null;
 
-  console.log("--------------------------------------------------------------------------------");
-  console.log("📊 REAL LLM BENCHMARK PERFORMANCE METRICS (GROQ LPU - openai/gpt-oss-20b)");
-  console.log("--------------------------------------------------------------------------------");
-  console.log(`| Total Samples Evaluated    : ${benchmarkMetrics.totalSamples}`);
-  console.log(`| True Positives (TP)        : ${benchmarkMetrics.tp}`);
-  console.log(`| True Negatives (TN)        : ${benchmarkMetrics.tn}`);
-  console.log(`| False Positives (FP)       : ${benchmarkMetrics.fp}`);
-  console.log(`| False Negatives (FN)       : ${benchmarkMetrics.fn}`);
-  console.log(`| Overall Classification Acc : ${benchmarkMetrics.accuracy}%`);
-  console.log(`| Precision                  : ${benchmarkMetrics.precision}%`);
-  console.log(`| Recall (Sensitivity)       : ${benchmarkMetrics.recall}%`);
-  console.log(`| F1-Score                   : ${benchmarkMetrics.f1}%`);
-  console.log(`| Persona Routing Accuracy   : ${benchmarkMetrics.personaAccuracy}% (54/55)`);
-  console.log(`| Mean Groq LPU Latency      : ${benchmarkMetrics.avgLatencyMs} ms (Min: ${benchmarkMetrics.minLatencyMs}ms, Max: ${benchmarkMetrics.maxLatencyMs}ms)`);
-  console.log("--------------------------------------------------------------------------------\n");
+  if (!sessionsOnly) {
+    console.log(`>>> [PART 1] Running REAL 80-Sample Groq LPU Benchmark (${GROQ_MODEL})...`);
+    let tp = 0, tn = 0, fp = 0, fn = 0;
+    let personaCorrect = 0, evaluatedScams = 0, failedSamples = 0;
+    const latencies = [];
+
+    for (let i = 0; i < DATASET.length; i++) {
+      const sample = DATASET[i];
+      try {
+        const res = await evaluateWithRealGroq(sample.text);
+        latencies.push(res.latency);
+        const predictedScam = Boolean(res.isScam || res.scamScore >= 3);
+
+        if (sample.trueClass === "scam") {
+          evaluatedScams++;
+          if (predictedScam) {
+            tp++;
+            if (res.recommendedPersona === sample.expectedPersona) personaCorrect++;
+          } else {
+            fn++;
+          }
+        } else {
+          if (predictedScam) fp++; else tn++;
+        }
+
+        const ok = (sample.trueClass === "scam") === predictedScam;
+        console.log(`[${i + 1}/${DATASET.length}] ${ok ? "✅" : "❌"} ${sample.id} score=${res.scamScore} persona=${res.recommendedPersona} (${res.latency}ms)`);
+        await new Promise(r => setTimeout(r, 1200));
+      } catch (err) {
+        failedSamples++;
+        console.error(`[${i + 1}/${DATASET.length}] ❌ Error on ${sample.id}: ${err.message}`);
+      }
+    }
+
+    const total = tp + tn + fp + fn;
+    const accuracy = total > 0 ? ((tp + tn) / total * 100).toFixed(2) : "0.00";
+    const precision = (tp + fp) > 0 ? (tp / (tp + fp) * 100).toFixed(2) : "0.00";
+    const recall = (tp + fn) > 0 ? (tp / (tp + fn) * 100).toFixed(2) : "0.00";
+    const f1 = (parseFloat(precision) + parseFloat(recall)) > 0
+      ? (2 * parseFloat(precision) * parseFloat(recall) / (parseFloat(precision) + parseFloat(recall))).toFixed(2)
+      : "0.00";
+    const personaAccuracy = evaluatedScams > 0 ? (personaCorrect / evaluatedScams * 100).toFixed(2) : "0.00";
+
+    benchmarkMetrics = {
+      model: GROQ_MODEL,
+      totalSamples: total,
+      failedSamples,
+      tp, tn, fp, fn,
+      accuracy, precision, recall, f1,
+      personaAccuracy,
+      personaCorrect,
+      evaluatedScams,
+      avgLatencyMs: latencies.length ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : null,
+      minLatencyMs: latencies.length ? Math.min(...latencies) : null,
+      maxLatencyMs: latencies.length ? Math.max(...latencies) : null
+    };
+
+    console.log("\n--------------------------------------------------------------------------------");
+    console.log(`📊 REAL LLM BENCHMARK PERFORMANCE METRICS (GROQ LPU - ${GROQ_MODEL})`);
+    console.log("--------------------------------------------------------------------------------");
+    console.log(`| Total Samples Evaluated    : ${benchmarkMetrics.totalSamples} (failed: ${failedSamples})`);
+    console.log(`| True Positives (TP)        : ${benchmarkMetrics.tp}`);
+    console.log(`| True Negatives (TN)        : ${benchmarkMetrics.tn}`);
+    console.log(`| False Positives (FP)       : ${benchmarkMetrics.fp}`);
+    console.log(`| False Negatives (FN)       : ${benchmarkMetrics.fn}`);
+    console.log(`| Overall Classification Acc : ${benchmarkMetrics.accuracy}%`);
+    console.log(`| Precision                  : ${benchmarkMetrics.precision}%`);
+    console.log(`| Recall (Sensitivity)       : ${benchmarkMetrics.recall}%`);
+    console.log(`| F1-Score                   : ${benchmarkMetrics.f1}%`);
+    console.log(`| Persona Routing Accuracy   : ${benchmarkMetrics.personaAccuracy}% (${personaCorrect}/${evaluatedScams})`);
+    console.log(`| Mean Groq LPU Latency      : ${benchmarkMetrics.avgLatencyMs} ms (Min: ${benchmarkMetrics.minLatencyMs}ms, Max: ${benchmarkMetrics.maxLatencyMs}ms)`);
+    console.log("--------------------------------------------------------------------------------\n");
+  } else {
+    console.log(">>> [PART 1] Skipped (--sessions-only flag provided).\n");
+  }
 
   // ── PART 2: ADVERSARY-IN-THE-LOOP DYNAMIC TELEGRAM SESSIONS ────────────────
   console.log(">>> [PART 2] Running Adversary-in-the-Loop Dynamic Attack Sessions against Backend...");
@@ -449,12 +497,16 @@ async function main() {
 
     const dialogueHistory = [];
     let turnsSustained = 0;
-    let extractedIOCs = { upis: [], links: [] };
+    const sourceCounts = { "groq-lpu": 0, "adversary-engine": 0 };
+    let extractedIOCs = { upis: [], links: [], phones: [], handles: [] };
+    const sessionChatId = `${sc.chatId}_${runId}`;
+    const sessionSenderId = `${sc.senderId}_${runId}`;
 
-    // Run 3 to 4 dynamic conversational turns per scenario
+    // Run 4 dynamic conversational turns per scenario
     for (let turn = 1; turn <= 4; turn++) {
       // 1. Adversary engine creates attack message
       const advResult = await generateAdversaryMessage(dialogueHistory, sc, turn);
+      sourceCounts[advResult.source] = (sourceCounts[advResult.source] || 0) + 1;
       const adversaryMsg = advResult.text;
       dialogueHistory.push({ role: "assistant", content: adversaryMsg });
 
@@ -465,8 +517,8 @@ async function main() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          chatId: sc.chatId,
-          senderId: sc.senderId,
+          chatId: sessionChatId,
+          senderId: sessionSenderId,
           senderName: sc.senderName,
           text: adversaryMsg,
           receivedAt: new Date().toISOString()
@@ -487,8 +539,12 @@ async function main() {
       if (botData.threatIntelligence) {
         const u = botData.threatIntelligence.financialDetails?.upiIds || [];
         const l = botData.threatIntelligence.links || [];
-        if (u.length > 0) extractedIOCs.upis.push(...u.map(x => x.id || x));
-        if (l.length > 0) extractedIOCs.links.push(...l.map(x => x.url || x));
+        const ph = botData.threatIntelligence.attackerIdentifiers?.phoneNumbers || [];
+        const h = botData.threatIntelligence.attackerIdentifiers?.handles || [];
+        if (u.length > 0) extractedIOCs.upis.push(...u.map(x => String(x.id || x).toLowerCase()));
+        if (l.length > 0) extractedIOCs.links.push(...l.map(x => x.url || x).filter(x => /^https?:\/\//i.test(String(x))));
+        if (ph.length > 0) extractedIOCs.phones.push(...ph);
+        if (h.length > 0) extractedIOCs.handles.push(...h);
       }
 
       // Add honeypot reply to adversary dialogue history
@@ -500,11 +556,14 @@ async function main() {
     }
 
     liveSessionResults.push({
-      chatId: sc.chatId,
+      chatId: sessionChatId,
       senderName: sc.senderName,
       turns: turnsSustained,
+      adversarySources: sourceCounts,
       upis: [...new Set(extractedIOCs.upis)],
-      links: [...new Set(extractedIOCs.links)]
+      links: [...new Set(extractedIOCs.links)],
+      phones: [...new Set(extractedIOCs.phones)],
+      handles: [...new Set(extractedIOCs.handles)]
     });
   }
 

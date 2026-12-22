@@ -1,4 +1,5 @@
 import { StateGraph, START, END, Annotation } from "@langchain/langgraph";
+// FALLBACK GRAPH (OpenRouter). Primary active engine is graphGroq.js.
 import { PERSONA } from "./config/persona.js";
 import { extractAllThreatIntel } from "./utils/extractor.js";
 
@@ -283,11 +284,11 @@ async function classificationNode(state) {
 
 // 4. Conditional router
 function routeConversation(state) {
-  const maxTurns = 15;
+  const maxTurns = 12;
   console.log(`Routing → Turn: ${state.turnCount}/${maxTurns}, Score: ${state.scamScore}`);
 
-  if (state.turnCount >= maxTurns || state.scamScore >= 8) {
-    console.log("Terminal conditions met. Routing to classification.");
+  if (state.turnCount >= maxTurns) {
+    console.log("Max turns reached. Routing to classification.");
     return "classify";
   }
   return "end";

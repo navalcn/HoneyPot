@@ -13,7 +13,7 @@
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1,
       "position": [
-        200,
+        180,
         300
       ],
       "credentials": {
@@ -28,8 +28,8 @@
         "method": "POST",
         "url": "http://host.docker.internal:3000/api/honeypot/incoming",
         "sendHeaders": true,
-        "headersUi": {
-          "parameter": [
+        "headerParameters": {
+          "parameters": [
             {
               "name": "Content-Type",
               "value": "application/json"
@@ -38,15 +38,18 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"chatId\": \"{{ $json.message.chat.id.toString() }}\",\n  \"senderId\": \"{{ $json.message.from.id.toString() }}\",\n  \"senderName\": \"{{ $json.message.from.first_name || 'Unknown' }} {{ $json.message.from.last_name || '' }}\",\n  \"text\": \"{{ $json.message.text || '' }}\",\n  \"receivedAt\": \"{{ new Date($json.message.date * 1000).toISOString() }}\"\n}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ chatId: String($json.message?.chat?.id ?? ''), senderId: String($json.message?.from?.id ?? ''), senderName: (($json.message?.from?.first_name || 'Unknown') + ' ' + ($json.message?.from?.last_name || '')).trim(), text: $json.message?.text || $json.message?.caption || '', qrPayload: $json.qrPayload || undefined, textOCR: $json.textOCR || undefined, receivedAt: $json.message?.date ? new Date($json.message.date * 1000).toISOString() : new Date().toISOString() }) }}",
+        "options": {
+          "timeout": 30000
+        }
       },
       "id": "5a4f78de-fb9e-4e4b-a621-13cf2d0e19ad",
       "name": "Ingest Message (Express API)",
+      "notes": "Uses JSON.stringify() so quotes, newlines, and backslashes in attacker messages never break JSON. Optional qrPayload/textOCR fields are forwarded if an upstream image QR/OCR node populates them.",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4,
       "position": [
-        420,
+        400,
         300
       ]
     },
@@ -55,7 +58,7 @@
         "conditions": {
           "boolean": [
             {
-              "value1": "={{ $json.isKnownContact }}",
+              "value1": "={{ Boolean($json.isKnownContact) }}",
               "value2": true
             }
           ]
@@ -66,24 +69,24 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        640,
+        620,
         300
       ]
     },
     {
       "parameters": {
         "chatId": "YOUR_OPERATOR_TELEGRAM_CHAT_ID",
-        "text": "=Whitelisted User Contact Pass-Through:\nFrom: {{ $node[\"Telegram Trigger\"].json.message.from.first_name }}\nMessage: {{ $node[\"Telegram Trigger\"].json.message.text }}",
+        "text": "=Whitelisted User Contact Pass-Through:\nFrom: {{ $node[\"Telegram Trigger\"].json.message.from.first_name }}\nMessage: {{ $node[\"Telegram Trigger\"].json.message.text || $node[\"Telegram Trigger\"].json.message.caption || '[Non-text message]' }}",
         "additionalFields": {}
       },
       "id": "ccab13f4-2f22-4c28-98bc-709de23405c1",
       "name": "Route to Operator Chat",
-      "notes": "CONTRACT: The backend returns { isKnownContact: true, reply: null } for whitelisted senders. The `reply` field is ALWAYS null here and MUST NOT be used in any send action. This node reads the original message text directly from the Telegram Trigger node ($node[\"Telegram Trigger\"].json.message.text) and forwards it to the operator's private chat. Never wire `$json.reply` to a Telegram send node on the known-contact branch.",
+      "notes": "CONTRACT: The backend returns { isKnownContact: true, reply: null } ONLY for whitelisted contacts (/start and /reset return isKnownContact: false, isCommand: true). Replace YOUR_OPERATOR_TELEGRAM_CHAT_ID before activating.",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1,
       "position": [
         860,
-        180
+        160
       ],
       "credentials": {
         "telegramApi": {
@@ -97,7 +100,43 @@
         "conditions": {
           "boolean": [
             {
-              "value1": "={{ $json.endConversation }}",
+              "value1": "={{ Boolean($json.reply) && !$json.isBlocked && !$json.isCommand }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "9b2a7d10-12a4-4f9e-8b5a-3e6c71f09801",
+      "name": "Should Send Reply?",
+      "notes": "CRITICAL GUARD: Prevents Telegram API errors on Smart Silent Mode (reply: null), blocked scammers (isBlocked: true), and bot commands (/start, /reset).",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        860,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.min(Math.max(($json.humanDelayMs || 0) / 1000, 0), 22) }}",
+        "unit": "seconds"
+      },
+      "id": "d4e18b20-5231-4c2a-9a11-7e5c31a84b02",
+      "name": "Wait (Human Typing Delay)",
+      "notes": "Optional anti-fingerprinting pause computed by the backend (3.8s-22s). Keep ENABLE_LIVE_DELAY=false in backend/.env when using this node so you don't delay twice.",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ Boolean($node[\"Ingest Message (Express API)\"].json.endConversation) }}",
               "value2": false
             }
           ]
@@ -108,25 +147,25 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        860,
-        420
+        1300,
+        360
       ]
     },
     {
       "parameters": {
         "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id.toString() }}",
-        "text": "={{ $json.reply }}",
+        "text": "={{ $node[\"Ingest Message (Express API)\"].json.reply }}",
         "additionalFields": {
           "replyToMessageId": "={{ $node[\"Telegram Trigger\"].json.message.message_id }}"
         }
       },
       "id": "761d47ef-1e24-4fde-b430-80d5bfa780d6",
-      "name": "Send Kamla Devi Reply",
+      "name": "Send Honeypot Persona Reply",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1,
       "position": [
-        1100,
-        340
+        1540,
+        280
       ],
       "credentials": {
         "telegramApi": {
@@ -138,18 +177,18 @@
     {
       "parameters": {
         "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id.toString() }}",
-        "text": "={{ $json.reply }}",
+        "text": "={{ $node[\"Ingest Message (Express API)\"].json.reply }}",
         "additionalFields": {
           "replyToMessageId": "={{ $node[\"Telegram Trigger\"].json.message.message_id }}"
         }
       },
       "id": "4168dafc-30e4-44df-be9e-64d5ba7325b5",
-      "name": "Send Goodbye Message",
+      "name": "Send Disengagement Goodbye",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1,
       "position": [
-        1100,
-        500
+        1540,
+        440
       ],
       "credentials": {
         "telegramApi": {
@@ -157,6 +196,18 @@
           "name": "Telegram Bot Credentials"
         }
       }
+    },
+    {
+      "parameters": {},
+      "id": "c72f1e00-9f1a-4b2c-8a7e-0d1f2e3a4b5c",
+      "name": "Silent Drop (No Reply)",
+      "notes": "Reached when Smart Silent Mode is active (neutral greeting), sender is blocked, or /start /reset command was handled.",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        540
+      ]
     }
   ],
   "connections": {
@@ -193,6 +244,35 @@
         ],
         [
           {
+            "node": "Should Send Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Send Reply?": {
+      "main": [
+        [
+          {
+            "node": "Wait (Human Typing Delay)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Silent Drop (No Reply)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (Human Typing Delay)": {
+      "main": [
+        [
+          {
             "node": "Is Dialog Active?",
             "type": "main",
             "index": 0
@@ -204,14 +284,14 @@
       "main": [
         [
           {
-            "node": "Send Kamla Devi Reply",
+            "node": "Send Honeypot Persona Reply",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Send Goodbye Message",
+            "node": "Send Disengagement Goodbye",
             "type": "main",
             "index": 0
           }

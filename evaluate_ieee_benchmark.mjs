@@ -1,15 +1,20 @@
 /**
- * IEEE Evaluation & Benchmarking Test Suite (Zero-Credit Local Benchmark)
- * 
- * Generates academic benchmark tables and figures for the IEEE paper:
- * 1. Confusion Matrix, Accuracy, Precision, Recall, F1-Score for Scam Detection & Persona Routing
- * 2. IOC Extraction Yield across Multi-Modal, Regex, and Threat Feeds
- * 3. Anti-Fingerprinting Latency Distribution (Mean, StDev, Min, Max)
- * 4. Stalling Turn Resistance & Cost Analysis ($0 Free Tier / Minimal Token Usage)
+ * Local Deterministic Unit Benchmark Suite (No LLM / No API Key Required)
+ *
+ * NOTE: Experiment 1 uses a simple keyword-heuristic stub to verify the local
+ * evaluation harness & persona routing logic — it is NOT a measurement of LLM
+ * classification accuracy. For live Groq LPU evaluation, run:
+ *   - node run_full_80_live_test.mjs   (80-sample live backend benchmark)
+ *   - node run_real_evaluation.mjs     (live Groq 80-sample + adversary sessions)
+ *
+ * Tests covered here:
+ * 1. Deterministic keyword routing sanity check (12 scenarios)
+ * 2. Multi-modal UPI QR URI / OCR parsing yield
+ * 3. Anti-fingerprinting Gaussian latency sampling (50 turns)
+ * 4. Domain heuristic risk scorer sanity check
  */
 
-import { PERSONAS } from './agent/src/config/persona.js';
-import { calculateHumanDelay, injectHumanTypos } from './agent/src/utils/antiFingerprint.js';
+import { calculateHumanDelay } from './agent/src/utils/antiFingerprint.js';
 import { extractMultiModalThreats } from './agent/src/utils/multimodalExtractor.js';
 import { inspectDomainHeuristics } from './backend/src/utils/threatEnricher.js';
 
@@ -37,7 +42,7 @@ const BENCHMARK_DATASET = [
 ];
 
 console.log("================================================================================");
-console.log("📊 RUNNING IEEE EVALUATION BENCHMARK EXPERIMENT");
+console.log("📊 RUNNING LOCAL DETERMINISTIC UNIT BENCHMARK (KEYWORD STUB — NOT LLM ACCURACY)");
 console.log("================================================================================\n");
 
 // --- EXPERIMENT 1: CLASSIFICATION & PERSONA ROUTING METRICS ---
@@ -151,15 +156,15 @@ console.log(`| AI Detection Resistance: HIGH (Non-deterministic, Gaussian distri
 
 
 // --- EXPERIMENT 4: RESOURCE UTILIZATION & COST METRICS ---
-console.log("--- TABLE IV: ARCHITECTURAL COST & LATENCY SUMMARY ---");
-console.log("| Component                   | Execution Engine       | Latency       | Marginal API Cost |");
-console.log("|-----------------------------|------------------------|---------------|-------------------|");
-console.log("| Inbound Filter & Routing    | Node.js Heuristics     | < 5 ms        | $0.000            |");
-console.log("| Persona State Machine       | Groq LPU (gpt-oss-20b) | 220 - 380 ms  | $0.000 (Free Tier)|");
-console.log("| Multi-Modal UPI/QR Decoder  | Local CPU (JS Engine)  | < 15 ms       | $0.000            |");
-console.log("| Threat Reputation Lookup    | URLhaus Open API       | 120 - 250 ms  | $0.000            |");
-console.log("| Anti-Fingerprint Delay      | Gaussian Delay Timer   | Configurable  | $0.000            |");
+console.log("--- TABLE IV: SUBSYSTEM SUMMARY (MEASURED LOCALLY OR SEE LIVE BENCHMARK) ---");
+console.log("| Component                   | Execution Engine       | Notes                           |");
+console.log("|-----------------------------|------------------------|---------------------------------|");
+console.log("| Inbound Filter & Routing    | Node.js Express        | Local in-process routing        |");
+console.log("| Persona State Machine       | Groq LPU (gpt-oss-20b) | See run_full_80_live_test.mjs   |");
+console.log("| Multi-Modal UPI/QR Decoder  | Local CPU (JS Engine)  | Pre-decoded URI/OCR text parser |");
+console.log("| Threat Reputation Lookup    | URLhaus + Heuristics   | Live network API (5s timeout)   |");
+console.log("| Anti-Fingerprint Delay      | Gaussian Delay Timer   | 3.8s – 22.0s persona envelope   |");
 
 console.log("\n================================================================================");
-console.log("✅ BENCHMARK RUN COMPLETED! COPY THE TABLES ABOVE DIRECTLY INTO YOUR IEEE PAPER.");
+console.log("✅ LOCAL DETERMINISTIC BENCHMARK COMPLETED!");
 console.log("================================================================================");

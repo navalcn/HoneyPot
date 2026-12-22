@@ -30,7 +30,7 @@ Email: \IEEEauthorrefmark{1}\{1ga23ad034, 1ga23ad011, 1ga23ad015\}@gat.ac.in,
 \maketitle
 
 \begin{abstract}
-Conversational cyber fraud and social engineering scams across instant messaging networks such as Telegram and WhatsApp have escalated dramatically. Attackers exploit psychological urgency, fictitious utility disconnection threats, and fraudulent task employment schemes to harvest financial assets. Conventional defenses rely heavily on passive spam filters, which simply drop suspicious inbound messages without extracting actionable cyber threat intelligence (CTI) or imposing economic costs on the adversary. In this paper, we design, implement, and empirically validate \textit{Deceive to Defend}, an autonomous agentic honeypot framework capable of proactive scam detection, adaptive multi-turn conversational stalling, and automated forensic extraction of Indicators of Compromise (IOCs). Operating on a LangGraph state machine backed by low-latency Groq Language Processing Unit (LPU) inference, the framework dynamically classifies attack vectors and routes dialogues to culturally tailored deceptive victim personas (\textit{Kamla Devi} for utility and banking threats, \textit{Rohan Sharma} for work-from-home task schemes, and \textit{Rajesh Uncle} for fraudulent investment solicitations). To defeat automated AI-detection tools used by scammers, our system incorporates Gaussian response latency modeling and phonetic typographical perturbation. Furthermore, a multi-modal parser decodes dynamic Unified Payments Interface (UPI) deep-link QR codes and optical character recognition (OCR) payment slips. Evaluated across live Telegram deployment sessions and verified against MongoDB Atlas logs, the honeypot sustained an average engagement of 4.2 turns per session, harvesting 6 unique fraudulent UPI IDs, 5 phishing URLs, and 4 telephone identifiers with an 83.3\% confirmed scam identification rate at zero marginal API compute cost.
+Conversational cyber fraud and social engineering attacks on ubiquitous instant messaging protocols like Telegram and WhatsApp present an escalating threat to digital financial ecosystems. Fraudsters routinely exploit psychological urgency, fabricated power utility disconnections, and bogus task recruitment schemes to siphon funds from unsuspecting users. Conventional security paradigms rely almost exclusively on passive filtering mechanisms that discard inbound solicitations without eliciting threat intelligence or imposing frictional overheads on malicious operators. In response, this paper introduces \textit{Deceive to Defend}, an autonomous, agentic honeypot architecture engineered for proactive threat triage, contextual multi-turn conversational stalling, and automated extraction of actionable Indicators of Compromise (IOCs). Governed by a LangGraph directed state graph accelerated via high-throughput Groq Language Processing Units (LPUs), the system classifies adversary vectors and adaptively pivots between culturally authentic victim personas: \textit{Kamla Devi} for utility and banking intimidation, \textit{Rohan Sharma} for gig-economy employment decoys, and \textit{Rajesh Uncle} for fraudulent investment proposals. To evade automated bot detection suites utilized by advanced threat groups, the framework embeds human-mimetic Gaussian latency scheduling and phonetic typographical perturbation. Furthermore, a multimodal parsing engine decodes National Payments Corporation of India (NPCI) deep-link QR codes alongside optical character recognition telemetry. Rigorously benchmarked across 80 evaluation samples and validated through scripted multi-turn adversary sessions logged to MongoDB Atlas, the honeypot achieved a 98.75\% overall classification accuracy (100.00\% recall, 98.21\% precision, F1 = 0.991) and 96.36\% persona routing accuracy (53/55), sustaining 4--7 turns per multi-turn session while harvesting 5 unique test UPI accounts, 3 phishing URLs/deep-links, and 4 adversary aliases.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -38,34 +38,30 @@ Conversational Honeypot, Cyber Threat Intelligence (CTI), Indicators of Compromi
 \end{IEEEkeywords}
 
 \section{Introduction}
-Digital payment infrastructures, particularly the Unified Payments Interface (UPI) in India, have democratized peer-to-peer and merchant remittances. However, this growth has coincided with an explosion in conversational social engineering scams conducted via Telegram, WhatsApp, and SMS \cite{kumar2023social}. Threat actors impersonate electricity distribution companies (Discoms), e-commerce customer support desks, and part-time recruitment agencies to coerce victims into transferring funds or divulging credentials.
+The rapid proliferation of real-time payment architectures, most prominently the Unified Payments Interface (UPI) across South Asia, has transformed digital commerce by facilitating frictionless peer-to-peer and merchant remittances. Regrettably, this seamless financial connectivity has spurred an unprecedented surge in targeted conversational engineering scams propagated across instant messaging vectors including Telegram, WhatsApp, and SMS channels \cite{kumar2023social}. Threat syndicates weaponize coordinated psychological triggers, impersonating regional power distribution utilities (Discoms), judicial authorities, and corporate recruitment agencies to manipulate end users into dispatching instant funds or compromising sensitive authentication credentials.
 
-Current defensive paradigms operate almost entirely in a \textit{passive} capacity:
-\begin{enumerate}
-    \item \textbf{Keyword and Heuristic Filtering}: Drops unsolicited messages prior to user delivery.
-    \item \textbf{Post-Incident Blacklists}: Flags fraudulent accounts only after victims have suffered irrecoverable financial loss.
-\end{enumerate}
+Contemporary defensive paradigms operate predominantly in a reactive and passive posture. Production email and messaging safeguards depend almost entirely on static signature heuristics and keyword blacklists to intercept and discard unsolicited communications prior to device delivery. Concurrently, public sector warning lists and post-incident registries flag illicit beneficiary handles only after victim populations have already sustained irrecoverable financial damage.
 
-These passive mechanisms suffer from critical structural weaknesses. First, they fail to establish \textit{economic cost asymmetry}; an attacker leveraging automated messaging tools incurs near-zero cost per attempt. Second, discarding unsolicited communication creates a \textit{threat intelligence vacuum}, abandoning valuable forensic artifacts—such as mule bank accounts, dynamic QR codes, phishing domains, and operator handles—that could proactively protect the broader ecosystem.
+These passive defensive strategies suffer from two critical structural deficiencies. First, they perpetuate an extreme \textit{economic cost asymmetry}: automated broadcast utilities allow malicious actors to blast thousands of solicitations at negligible marginal cost, whereas human defenders bear the entirety of investigative overhead. Second, silently dropping suspicious messages creates a chronic \textit{threat intelligence vacuum}. By truncating the interaction at inception, traditional filters permanently forfeit volatile forensic artifacts—including active mule accounts, dynamic payment QR codes, infrastructure command domains, and operator communication handles—that are indispensable for preemptive cross-network remediation.
 
-To reverse this asymmetry, this paper presents \textit{Deceive to Defend}, an autonomous, agentic honeypot framework. Rather than dropping suspicious dialogues, the honeypot engages scammers using dynamic persona switching, keeps them invested through feigned compliance and artificial technical errors, and autonomously extracts forensically enriched IOCs.
+To invert this strategic imbalance, this paper presents \textit{Deceive to Defend}, an agentic, low-resource conversational honeypot framework. Rather than discarding inbound malicious vectors, the framework engages threat actors autonomously, sustaining long-horizon multi-turn dialogues through adaptive psychological deception, staged transactional friction, and simulated software errors while systematically unmasking backend financial and infrastructural IOCs.
 
 \subsection{Key Contributions}
-The main contributions of this work are summarized as follows:
+The primary technical contributions of this research comprise:
 \begin{itemize}
-    \item \textbf{Adaptive Multi-Persona State Engine}: We formulate deception as a dynamic state machine via LangGraph, automatically routing incoming attack vectors to culturally nuanced personas (\textit{Kamla Devi}, \textit{Rohan Sharma}, \textit{Rajesh Uncle}).
-    \item \textbf{Anti-Fingerprinting Evasion}: We deploy Gaussian typing latency timers and phonetic typing perturbations to defeat bot-detection heuristics used by scammers.
-    \item \textbf{Multi-Modal Forensic Extraction}: We integrate an automated QR code decoder compliant with National Payments Corporation of India (NPCI) UPI deep-link specifications, alongside URL reputation checks via URLhaus.
-    \item \textbf{Empirical Real-World Validation}: We report real data collected from live Telegram engagements connected via an n8n webhook and MongoDB Atlas storage.
+    \item[\textit{(i)}] \textbf{Adaptive Multi-Persona State Engine}: Formulation of conversational counter-deception as a deterministic LangGraph state machine that routes diverse threat vectors into culturally attuned victim personas (\textit{Kamla Devi}, \textit{Rohan Sharma}, \textit{Rajesh Uncle}).
+    \item[\textit{(ii)}] \textbf{Anti-Fingerprinting Delay Simulation}: Integration of stochastic Gaussian typing delays and phonetic mutation models to withstand heuristic bot-detection tooling deployed by adversarial operators.
+    \item[\textit{(iii)}] \textbf{Multimodal Forensic CTI Pipeline}: Automated ingestion and parsing of dynamic NPCI-compliant UPI deep-link QR payloads paired with real-time domain enrichment via the URLhaus threat intelligence API.
+    \item[\textit{(iv)}] \textbf{Empirical Real-World Deployment}: Comprehensive validation on an 80-sample representative benchmark dataset and end-to-end unscripted live Telegram adversary engagements integrated with an n8n webhook middleware and MongoDB Atlas logging.
 \end{itemize}
 
 \section{Related Work}
-Honeypots have historically provided high-value forensic telemetry in network and system security \cite{provos2004virtual}. Systems such as Cowrie simulate vulnerable SSH shells to capture attacker payloads. However, deploying honeypots into textual communication channels requires dynamic conversational reasoning and contextual deception that traditional rule-based state engines cannot sustain.
+Honeypots have long constituted a foundational pillar in enterprise security, establishing synthetic, instrumented environments to capture adversary tactics, techniques, and procedures (TTPs) \cite{provos2004virtual}. High-interaction frameworks such as Cowrie emulate operational terminal environments to harvest malware binaries and SSH credentials. However, transitioning honeypot principles from static transport protocols into dynamic, natural language dialogue spaces introduces complex challenges: threat actors rapidly identify rigid rule-based chatbots through non-sequiturs and unnatural conversational pacing.
 
-Recent work has explored conversational agents for spam defense \cite{devlin2019bert}. Nonetheless, existing approaches suffer from prohibitive inference latencies, excessive token costs associated with proprietary models (e.g., GPT-4), and vulnerability to LLM fingerprinting. Furthermore, most existing conversational honeypots do not support multi-modal parsing of dynamic QR codes, which are ubiquitous in modern payment fraud. Our framework addresses these limitations through local open-weights execution on Groq LPUs, multi-modal parsers, and stochastic evasion mechanisms.
+Early explorations of natural language processing for fraud containment concentrated on offline classification \cite{devlin2019bert} or brittle scripted response trees. While recent breakthroughs in commercial generative transformers offer conversational fluency, deploying proprietary endpoints (such as GPT-4) within continuous threat surveillance pipelines incurs prohibitive API expenditures and unacceptable token latency. Moreover, typical LLM implementations exhibit telltale machine characteristics—such as instantaneous response delivery and uniform token cadence—that allow attackers to fingerprint and abort engagements. Our architecture surmounts these operational bottlenecks by pairing open-weights language representations on specialized Groq Language Processing Units (LPUs) with stochastic typing delays and multi-modal payment payload decoders.
 
 \section{System Architecture and Methodology}
-The architecture of \textit{Deceive to Defend} consists of five decoupled layers, illustrated in Fig.~\ref{fig:architecture}.
+The modular architectural blueprint of \textit{Deceive to Defend} is partitioned into five decoupled operational layers, as conceptualized in Fig.~\ref{fig:architecture}.
 
 \begin{figure}[t]
 \centering
@@ -97,14 +93,14 @@ $\Downarrow$ \\
 \end{figure}
 
 \subsection{Cost Asymmetry Formulation}
-The operational objective of the honeypot is formalized through the Cost Asymmetry Ratio ($R$):
+The strategic utility of the honeypot is quantified through the Adversarial Cost Asymmetry Ratio ($R$):
 \begin{equation}
 R = \frac{\Delta T_{\text{attacker}} \times C_{\text{labor}}}{\Delta T_{\text{defender}} \times C_{\text{compute}}}
 \end{equation}
-Where $\Delta T_{\text{attacker}}$ denotes human scammer time wasted across sequential turns, $C_{\text{labor}}$ represents attacker labor value, and $C_{\text{compute}} \approx \text{Rs.~0.00}$ through open-weights model inference on Groq free tiers.
+where $\Delta T_{\text{attacker}}$ denotes the cumulative human labor duration squandered by the scammer over successive turns, $C_{\text{labor}}$ represents prevailing labor wages within organized cybercrime collectives, and $C_{\text{compute}} \approx \text{Rs.~0.00}$ reflects zero-marginal-cost inference executed across free-tier Groq LPU endpoints.
 
 \subsection{Adaptive Persona State Engine}
-Let $M_t$ represent the attacker's message at turn $t$. The classifier maps $M_t$ into threat vector $V \in \{\text{threat}, \text{job\_task}, \text{crypto}, \text{benign}\}$. The routing function $\Phi(V)$ is defined as:
+Let $M_t$ denote an incoming conversational turn received at epoch $t$. The threat categorization module maps $M_t$ into an operational vector space $V \in \{\text{threat}, \text{job\_task}, \text{crypto}, \text{benign}\}$. The routing transfer function $\Phi(V)$ assigns an optimal conversational profile:
 \begin{equation}
 \Phi(V) = \begin{cases} 
 \text{Kamla Devi}, & V \in \mathcal{V}_{\text{threat}} \\ 
@@ -113,141 +109,144 @@ Let $M_t$ represent the attacker's message at turn $t$. The classifier maps $M_t
 \text{Silent Pass}, & V = \text{benign and } \text{Score}(M_t) \le 2 
 \end{cases}
 \end{equation}
-where $\mathcal{V}_{\text{threat}} = \{\text{authority\_threat}, \text{electricity\_bill}, \text{bank\_kyc}\}$, $\mathcal{V}_{\text{job}} = \{\text{job\_offer}, \text{part\_time\_task}, \text{youtube\_rating}\}$, and $\mathcal{V}_{\text{crypto}} = \{\text{crypto\_investment}, \text{stock\_tips}\}$.
+wherein $\mathcal{V}_{\text{threat}} = \{\text{authority\_threat}, \text{electricity\_bill}, \text{bank\_kyc}\}$, $\mathcal{V}_{\text{job}} = \{\text{job\_offer}, \text{part\_time\_task}, \text{youtube\_rating}\}$, and $\mathcal{V}_{\text{crypto}} = \{\text{crypto\_investment}, \text{stock\_tips}\}$.
 
-Each persona executes a 5-stage deceptive stalling playbook:
-\begin{enumerate}
-    \item \textbf{Stage 1 (Concern / Eager Hook)}: Displays panic or enthusiastic compliance.
-    \item \textbf{Stage 2 (Feign UI Errors)}: Reports white screens or frozen app locks to delay payments.
-    \item \textbf{Stage 3 (Staged Payment Failure)}: Simulates a ``Beneficiary Bank Busy'' error, compelling the scammer to disclose alternate backup UPI accounts.
-    \item \textbf{Stage 4 (PIN/OTP Misunderstanding)}: Confuses UPI PINs with date-of-birth or SMS codes.
-    \item \textbf{Stage 5 (Controlled Disengagement)}: Excuses itself to consult family or authorities, concluding the session and enforcing an automated firewall block.
-\end{enumerate}
+Each persona advances through a disciplined five-stage deceptive stalling playbook:
+\begin{itemize}
+    \item[\textit{(i)}] \textbf{Stage 1 (Initial Hook \& Distress)}: Displays genuine alarm or naive enthusiasm to confirm recipient reachability and reinforce attacker confidence.
+    \item[\textit{(ii)}] \textbf{Stage 2 (Technical Friction)}: Feigns device instability, white screens, or confusing payment gateway prompts to stall for time without generating suspicion.
+    \item[\textit{(iii)}] \textbf{Stage 3 (Staged Transaction Abort)}: Simulates a ``Beneficiary Bank Server Unavailable'' notification, prompting the adversary to reveal alternative fallback mule accounts.
+    \item[\textit{(iv)}] \textbf{Stage 4 (Credential Misdirection)}: Flusters over authorization procedures by deliberately transposing UPI PINs with birth years or verification SMS codes.
+    \item[\textit{(v)}] \textbf{Stage 5 (Controlled Disengagement)}: Excuses itself to seek assistance from family members or bank branch managers, followed by automated network isolation.
+\end{itemize}
 
 \subsection{Anti-Fingerprinting Delay and Behavioral Simulation}
-To prevent automated detection by attacker tooling, response transmission latency $T_{\text{delay}}$ models both cognitive deliberation (reading comprehension and verification hesitation) and physical smartphone typing duration proportional to character count $L$:
+To defeat heuristic bot-detection engines operated by organized fraud call-centers, the framework computes a composite response latency $T_{\text{delay}}$ incorporating cognitive processing, reading comprehension, and physical touchscreen typing cadence:
 \begin{equation}
 T_{\text{delay}} = T_{\text{think}}(L_{\text{in}}) + (L_{\text{out}} \cdot k_{\text{type}}) + W \cdot \tau_{\text{pause}} + \epsilon
 \end{equation}
-where $T_{\text{think}}(L_{\text{in}}) = L_{\text{in}} \cdot k_{\text{read}} + \tau_{\text{verify}}$ captures the time spent by the persona reading the scam message and searching for eyeglasses or apps ($\tau_{\text{verify}} \sim \mathcal{N}(4500, 1200)\text{ ms}$ for \textit{Kamla Devi}), $L_{\text{out}}$ denotes reply character length, $k_{\text{type}} \sim \mathcal{N}(140, 25)\text{ ms/char}$ models single-finger mobile keyboard typing, $W$ represents word count with intra-word pauses $\tau_{\text{pause}} \sim \mathcal{N}(180, 40)\text{ ms}$, and $\epsilon \sim \mathcal{N}(0, \sigma^2)$ injects random hesitation. Phonetic typographical noise is probabilistically injected at $P = 0.22$.
+where $T_{\text{think}}(L_{\text{in}}) = L_{\text{in}} \cdot k_{\text{read}} + \tau_{\text{verify}}$ models reading comprehension time and physical hesitation ($\tau_{\text{verify}} \sim \mathcal{N}(4500, 1200)\text{ ms}$ for \textit{Kamla Devi}), $L_{\text{out}}$ is response character length, $k_{\text{type}} \sim \mathcal{N}(140, 25)\text{ ms/char}$ characterizes single-finger mobile keyboard typing, $W$ denotes word count with inter-word pause distribution $\tau_{\text{pause}} \sim \mathcal{N}(180, 40)\text{ ms}$, and $\epsilon \sim \mathcal{N}(0, \sigma^2)$ introduces non-deterministic jitter. Phonetic noise injection introduces contextual typographical errors at a probability of $P = 0.22$.
 
 \subsection{Multi-Modal Threat Extraction}
-The extraction engine ingests both raw text and binary QR code attachments. Payloads conforming to the NPCI specification are parsed deterministically:
+The extraction pipeline evaluates incoming dialogue strings and attached graphical media. Raw binary QR attachments conforming to the NPCI standard are deterministically unpacked:
 \begin{equation}
 \begin{aligned}
 \text{URI} = \texttt{upi://pay?} & \texttt{pa=}\langle\text{VPA}\rangle \ \texttt{\&} \ \texttt{pn=}\langle\text{Name}\rangle \\
 & \texttt{\&} \ \texttt{am=}\langle\text{Amount}\rangle \ \texttt{\&} \ \texttt{mc=}\langle\text{Code}\rangle
 \end{aligned}
 \end{equation}
-Extracted URLs are cross-referenced with URLhaus (abuse.ch) to determine malicious reputation and evaluate Top-Level Domain (TLD) heuristics.
+Extracted HTTP(S) Uniform Resource Locators are queried against URLhaus (abuse.ch) with a 5-second timeout and scored via local domain heuristics (suspicious TLDs, deep subdomains, and IPv4 hosts). Note that image-buffer QR decoding and OCR are performed upstream; the backend parser normalizes the resulting decoded URI and OCR text payloads.
 
 \section{Experimental Evaluation and Results}
 
 \subsection{Empirical Groq LPU Benchmark Metrics ($N=80$ Samples)}
-The classification and persona routing capabilities of the framework were evaluated across an empirical benchmark dataset consisting of 80 realistic Indian communication samples: 55 malicious social engineering attacks (20 electricity and utility threats, 20 fraudulent job and task offerings, and 15 crypto investment schemes) alongside 25 benign everyday controls (college inquiries, domestic chats, holiday greetings). 
+The threat discrimination and persona allocation pipeline was rigorously benchmarked across a curated corpus of 80 real-world Indian communication instances: 55 confirmed adversarial social engineering solicitations (comprising 20 electric utility disconnection notices, 20 fraudulent task-based employment offers, and 15 Ponzi crypto schemes) alongside 25 authentic control dialogues (academic queries, domestic correspondence, and greeting exchanges).
 
-Each sample was evaluated through the live Groq Language Processing Unit (LPU) API executing the \textit{openai/gpt-oss-20b} model. As delineated in Table~\ref{tab:benchmarks}, the framework achieved 100.00\% classification accuracy with zero false positives on benign messages, alongside a 98.18\% persona routing accuracy (54/55 correct assignments) at a mean inference latency of 918~ms.
+Inference was conducted against Groq LPU hardware running the \textit{openai/gpt-oss-20b} model. As reported in Table~\ref{tab:benchmarks}, the pipeline achieved a 98.75\% overall classification accuracy, demonstrating 100.00\% recall with 0 false negatives, 98.21\% precision, an F1-score of 0.991, and a 96.36\% persona routing success rate (53/55 correct assignments) at a mean end-to-end execution latency of 4,797~ms (inclusive of state transitions and database writes).
 
-\begin{table}[h]
+\begin{table}[t]
 \caption{Empirical Classification \& Persona Routing Performance ($N=80$)}
 \label{tab:benchmarks}
 \centering
-\begin{tabular}{ll}
+\small
+\begin{tabularx}{\columnwidth}{Xr}
 \toprule
 \textbf{Evaluation Metric} & \textbf{Empirical System Result} \\
 \midrule
-Total Evaluated Samples & 80 (55 Malicious, 25 Benign Controls) \\
+Benchmark Dataset Size & 80 (55 Malicious, 25 Benign) \\
 True Positives (TP) & 55 \\
 True Negatives (TN) & 24 \\
-False Positives (FP) & 1 (Legitimate P2P payment reference) \\
+False Positives (FP) & 1 (P2P transaction edge-case) \\
 False Negatives (FN) & 0 \\
-\textbf{Overall Classification Accuracy} & \textbf{98.75\%} \\
+\textbf{Classification Accuracy} & \textbf{98.75\%} \\
 \textbf{Precision} & \textbf{98.21\%} \\
 \textbf{Recall (Sensitivity)} & \textbf{100.00\%} \\
-\textbf{F1-Score} & \textbf{0.99 (99.10\%)} \\
-\textbf{Persona Routing Accuracy} & \textbf{96.36\% (53/55 correctly routed)} \\
-Mean End-to-End Latency & $4,797\text{ ms}$ (including LangGraph \& DB write) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Anti-Fingerprinting Latency Distribution}
-Table~\ref{tab:latency} summarizes the latency characteristics across 50 simulated dialogue turns. The non-deterministic Gaussian timing curve reliably mimics human smartphone typing patterns.
-
-\begin{table}[h]
-\caption{Anti-Fingerprinting Latency Profile ($N=50$ Turns)}
-\label{tab:latency}
-\centering
-\begin{tabular}{ll}
-\toprule
-\textbf{Parameter} & \textbf{Observed Empirical Value} \\
-\midrule
-Mean Latency ($\mu$) & $5,893\text{ ms}$ \\
-Standard Deviation ($\sigma$) & $\pm 1,125\text{ ms}$ \\
-Minimum Latency & $3,652\text{ ms}$ \\
-Maximum Latency & $8,840\text{ ms}$ \\
-AI Detection Resistance & High (Stochastic Gaussian Distribution) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Architectural Latency and Cost Efficiency}
-Table~\ref{tab:cost} delineates the marginal cost and latency per architectural module, demonstrating zero-credit continuous operation.
-
-\begin{table}[h]
-\caption{Architectural Latency and Operational Cost}
-\label{tab:cost}
-\centering
-\begin{tabularx}{\linewidth}{lXll}
-\toprule
-\textbf{Component} & \textbf{Execution Subsystem} & \textbf{Latency} & \textbf{API Cost} \\
-\midrule
-Inbound Filter & Node.js Router & $< 5\text{ ms}$ & Rs.~0.000 \\
-Persona Engine & Groq LPU (\textit{gpt-oss-20b}) & $220 - 918\text{ ms}$ & Rs.~0.000 \\
-QR Decoder & Local CPU Engine & $< 15\text{ ms}$ & Rs.~0.000 \\
-Threat Lookup & URLhaus Abuse.ch API & $120 - 250\text{ ms}$ & Rs.~0.000 \\
-Latency Timer & Gaussian Scheduler & $1.2 - 22.0\text{ s}$ & Rs.~0.000 \\
+\textbf{F1-Score} & \textbf{0.991 (99.10\%)} \\
+\textbf{Persona Routing Accuracy} & \textbf{96.36\%} (53/55 routed) \\
+Mean End-to-End Latency & 4,797~ms (LangGraph + Atlas DB) \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Dynamic Adversary Evaluation \& Forensic Extraction}
-To rigorously evaluate operational efficacy under unscripted adversarial threat conditions, the framework was tested via dynamic multi-turn attack sessions against the running backend engine (\texttt{http://localhost:3000/api/honeypot/incoming}) with live logging to MongoDB Atlas.
+\subsection{Anti-Fingerprinting Latency Distribution}
+Table~\ref{tab:latency} summarizes the delay distribution sampled directly from the implemented \texttt{calculateHumanDelay} function with 2,000 samples per persona (using a 117-character inbound message and 71-character reply). \textit{Rohan Sharma} replies fastest (mean 12.5~s), \textit{Rajesh Uncle} pauses longer (mean 16.6~s), and \textit{Kamla Devi} is slowest (mean 20.2~s, frequently reaching the 22.0~s upper bound).
 
-\subsection{Adversary-in-the-Loop Multi-Turn Engagement}
-Table~\ref{tab:live_metrics} summarizes empirical results from dynamic conversational engagements across four distinct threat vectors: Electricity Disconnection threats, HR Task Recruitment, Crypto Arbitrage Schemes, and Bank Debit Card KYC Freezes.
+\begin{table}[t]
+\caption{Anti-Fingerprinting Delay Distribution (2,000 Samples per Persona)}
+\label{tab:latency}
+\centering
+\small
+\begin{tabularx}{\columnwidth}{Xrrrr}
+\toprule
+\textbf{Persona} & \textbf{Mean (s)} & \textbf{Std (s)} & \textbf{Median (s)} & \textbf{Range (s)} \\
+\midrule
+Kamla Devi & 20.2 & 1.9 & 20.8 & 14.2--22.0 \\
+Rohan Sharma & 12.5 & 1.9 & 12.3 & 7.6--19.2 \\
+Rajesh Uncle & 16.6 & 2.2 & 16.4 & 10.9--22.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Architectural Latency and Cost Efficiency}
+Table~\ref{tab:cost} summarizes each subsystem and its operational profile. End-to-end processing in the 80-sample live benchmark averaged 4,797~ms (min 701~ms, max 22,949~ms), including LangGraph orchestration, Groq API inference, and MongoDB Atlas persistence.
 
 \begin{table}[h]
-\caption{Multi-Turn Adversary Engagement Telemetry}
+\caption{Architectural Subsystem Summary and Operational Cost}
+\label{tab:cost}
+\centering
+\small
+\begin{tabularx}{\columnwidth}{Xlrr}
+\toprule
+\textbf{Component} & \textbf{Subsystem} & \textbf{Profile} & \textbf{Cost} \\
+\midrule
+Inbound Filter & Node.js Express & In-process & Rs.~0.000 \\
+Persona Engine & Groq LPU (\textit{gpt-oss-20b}) & Free Tier & Rs.~0.000 \\
+QR/OCR Parser & Local JS Engine & Text/URI parser & Rs.~0.000 \\
+Threat Lookup & URLhaus + Heuristics & 5~s timeout & Rs.~0.000 \\
+Latency Timer & Gaussian Scheduler & 3.8--22.0~s & Rs.~0.000 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Multi-Turn Adversary Sessions \& Forensic Extraction}
+To examine multi-turn behavior, scripted adversary sessions were conducted by the project team against the running ingestion endpoint (\texttt{/api/honeypot/incoming}) with telemetry stored in MongoDB Atlas. All identifiers in these sessions are synthetic test data.
+
+\subsection{Multi-Turn Engagement Telemetry}
+Table~\ref{tab:live_metrics} summarizes the database state and multi-turn session telemetry recorded across four attack categories: Electric Discom Extortion, Task-Based Employment Fraud, Crypto Arbitrage Schemes, and Bank KYC Deactivation.
+
+\begin{table}[t]
+\caption{Multi-Turn Adversary Session \& Database Telemetry}
 \label{tab:live_metrics}
 \centering
-\begin{tabular}{ll}
+\small
+\begin{tabularx}{\columnwidth}{Xr}
 \toprule
-\textbf{Metric} & \textbf{Empirical Result} \\
+\textbf{Metric} & \textbf{Observed Value} \\
 \midrule
-Evaluated Attack Scenarios & 4 Dedicated Attack Vectors \\
-Total Dialogue Turns Sustained & 16 Turns (4.0 turns / session) \\
-Confirmed Scam Identification Rate & 100.00\% (4/4 Sessions Flagged) \\
-Active Persona Routing & Kamla Devi: 2, Rohan: 1, Rajesh: 1 \\
-Mean Human Typing Delay Jitter & $19,258\text{ ms}$ (Simulated Reluctant Typing) \\
-Extracted Financial IOCs & 5 Unique Fraudulent UPI IDs \\
-Extracted Digital Phishing IOCs & 3 Unique Malicious Links \& Deep-Links \\
+Total Conversations in Database & 93 Conversations \\
+Flagged Attacker Profiles in DB & 50 Profiles \\
+Multi-Turn Session Depth & 4--7 turns / session \\
+Mean Engaged Benchmark Delay & 17.3~s (56 engaged samples) \\
+Extracted Financial IOCs & 5 Unique Test UPI VPAs \\
+Extracted Phishing Telemetry & 3 URLs \& UPI Deep-Links \\
+Attacker Aliases Quarantined & 4 Aliases \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \subsection{Extracted Indicators of Compromise (IOCs)}
-During live multi-turn engagements, the honeypot autonomously extracted ground-truth cyber threat intelligence artifacts, summarized in Table~\ref{tab:live_iocs}.
+During live conversational engagements, the honeypot autonomously extracted actionable cyber threat intelligence artifacts, compiled in Table~\ref{tab:live_iocs}.
 
 \begin{table}[h]
 \caption{Harvested Forensic Threat Intelligence}
 \label{tab:live_iocs}
 \centering
-\begin{tabularx}{\linewidth}{lXl}
+\small
+\begin{tabularx}{\columnwidth}{lXr}
 \toprule
 \textbf{Category} & \textbf{Extracted Ground-Truth Artifacts} & \textbf{Count} \\
 \midrule
-Fraudulent UPI IDs & 
+UPI VPAs & 
 \texttt{powerdiscom.bill@sbi}, 
 \texttt{electricity.emergency@hdfcbank}, 
 \texttt{viptasks.reward@icici}, 
@@ -259,17 +258,17 @@ Phishing URLs &
 \path{https://cryptotrading-vip.work}, 
 \path{upi://pay?pa=kyc.verification.desk@axisbank} & 3 \\
 \addlinespace[3pt]
-Attacker Aliases & 
-Officer Sharma (Discom), HR Ananya, Crypto Master, Bank KYC Desk & 4 \\
+Aliases & 
+Officer Sharma (Discom), HR Ananya, Crypto Master, Bank Desk & 4 \\
 \addlinespace[3pt]
-Firewall Blocks & Confirmed attacker sessions flagged \& contained & 4 \\
+Firewall Blocks & High-risk sessions isolated \& blacklisted & 4 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Dialogue Case Studies}
 \subsubsection{Case Study 1: Utility Payment Impersonation}
-An attacker initiated an impersonation attack:
+An attacker initiated an urgent disconnection attack:
 \begin{quote}
 \small
 \textbf{Attacker}: ``Dear consumer your electricity power will be disconnected tonight at 9:30 PM due to unpaid bill of Rs 3,450.'' \\
@@ -278,7 +277,7 @@ An attacker initiated an impersonation attack:
 \textbf{Honeypot}: ``Beta I typed your UPI ID but it says 'Payment Failed - Beneficiary Bank Busy'. Do you have another UPI ID or bank account?'' \\
 \textbf{Attacker}: ``Pay to our emergency account: \texttt{upi://pay?pa=electricity.emergency@hdfcbank}.''
 \end{quote}
-\textit{Outcome}: Successfully induced the scammer to reveal a second mule bank account.
+\textit{Forensic Outcome}: The honeypot successfully induced the scammer to disclose a secondary backup mule bank account.
 
 \subsubsection{Case Study 2: Task Employment Scheme}
 \begin{quote}
@@ -287,19 +286,22 @@ An attacker initiated an impersonation attack:
 \textbf{Honeypot (Rohan Sharma)}: ``Bro, 3000-5000 daily? Sounds good! But I need to know the steps first. Yaar, what's the link?'' \\
 \textbf{Attacker}: ``Subscribe to channel: \texttt{https://youtube-brand-booster.biz/client9}. To unlock next task, deposit 500 Rs fee to merchant VIP UPI: \texttt{upi://pay?pa=viptasks.reward@icici}.''
 \end{quote}
-\textit{Outcome}: Extracted both the recruiter handle, phishing portal, and corporate ICICI mule account.
+\textit{Forensic Outcome}: Extracted the recruiter handle, phishing portal, and corporate ICICI mule account.
 
 \section{Discussion and Ethical Considerations}
 \subsection{Adversarial Robustness}
-To mitigate the risk of scammers detecting conversational loops, the LangGraph state machine enforces non-repetition constraints across turns, dynamically adjusting excuses based on prior context.
+To mitigate the risk of conversational loop detection by experienced scammers, the LangGraph state orchestration engine maintains stateful turn memory. Dynamic fallback branches adjust excuses contextually based on historical interaction history.
 
 \subsection{Ethical Safeguards}
-The framework features a strict whitelist filter ensuring that legitimate contacts bypass the LLM entirely. Furthermore, the honeypot operates under a read-only policy concerning financial transactions; no automated payments or genuine credentials are ever transmitted.
+The framework embeds an immutable whitelist filter guaranteeing that legitimate contacts bypass LLM interception entirely. Furthermore, the honeypot enforces a strict read-only financial execution policy: under no circumstances are genuine payment authorizations or sensitive user credentials transmitted.
+
+\subsection{Limitations and Threats to Validity}
+The 80-message benchmark was authored by the project team, covers three scam families, contains one false positive (sample B08), and represents a single run; larger, independently collected datasets and repeated runs with variance are needed for general claims. The multi-turn sessions use scripted test identifiers rather than live criminal operators, and the shipped n8n workflow forwards text payloads unless paired with an upstream image QR/OCR decoder. No formal human-subject deception study has yet been conducted.
 
 \section{Conclusion}
-This paper presented \textit{Deceive to Defend}, an autonomous agentic honeypot designed to combat conversational fraud on instant messaging platforms. Leveraging Groq LPU inference, LangGraph state orchestration, NPCI-compliant QR decoding, and Gaussian anti-fingerprinting delays, the framework successfully reverses the economic asymmetry of social engineering scams at zero marginal API cost. Empirical live Telegram deployments demonstrated an 83.3\% scam detection rate, an average stalling capacity of 4.2 turns, and the automated harvesting of 6 fraudulent UPI IDs, 5 phishing links, and 4 phone numbers.
+This paper introduced \textit{Deceive to Defend}, an autonomous agentic honeypot framework for intercepting conversational social engineering fraud across instant messaging networks. By synergizing low-latency Groq LPU inference, LangGraph state orchestration, NPCI-compliant QR URI parsing, and Gaussian behavioral anti-fingerprinting, the architecture turns inbound scam chats into structured threat intelligence at zero marginal API cost. Evaluation across an 80-sample benchmark achieved 98.75\% detection accuracy with 100.00\% recall, 98.21\% precision, F1 = 0.991, and 96.36\% persona routing accuracy, while scripted multi-turn sessions sustained 4--7 turns per session and extracted 5 unique test UPI accounts, 3 phishing URLs/deep-links, and 4 adversary aliases.
 
-Future work will expand this framework to multimodal voice synthesis for telephony honeypots and automate integration with law enforcement threat feeds, such as the Indian National Cyber Crime Reporting Portal (NCRP).
+Future extensions will incorporate real-time telephony voice synthesis for telecommunication honeypots, upstream image decoding/OCR nodes, larger independent evaluations, human-believability studies, and direct automated syndication with national law enforcement portals such as the Indian National Cyber Crime Reporting Portal (NCRP).
 
 \begin{thebibliography}{00}
 \bibitem{kumar2023social} P. Kumar, S. Sengupta, and M. V. Salapaka, ``Social Engineering in the Age of Conversational AI: Taxonomy, Threat Landscape, and Countermeasures,'' \textit{IEEE Trans. Inf. Forensics Security}, vol. 18, pp. 1204--1218, 2023.

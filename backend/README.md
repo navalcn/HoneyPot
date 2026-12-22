@@ -17,9 +17,9 @@ The backend service is a Node.js + Express REST API that orchestrates incoming T
 
 ---
 
-## Environment Variables (`.env`)
+# Environment Variables (`.env`)
 
-Create a `.env` file in the `backend/` directory:
+Copy `backend/.env.example` to `backend/.env` and fill in your credentials:
 
 ```env
 PORT=3000
@@ -27,7 +27,11 @@ MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/honeypot?re
 GROQ_API_KEY=gsk_your_groq_api_key_here
 GROQ_MAIN_MODEL=openai/gpt-oss-20b
 GROQ_EXTRACT_MODEL=openai/gpt-oss-20b
+ENABLE_LIVE_DELAY=false
+URLHAUS_AUTH_KEY=
 ```
+
+*(Note: This is a semester demonstration project; no API authentication layer is enabled. Do not expose it directly to the public internet without adding auth/rate limiting.)*
 
 ---
 

@@ -1,12 +1,15 @@
-// Direct extraction caller using Groq (super fast JSON mode)
-async function callExtractor(messages) {
+// Direct extraction caller using Groq (super fast JSON mode) with timeout & 429 retry
+async function callExtractor(messages, retries = 3) {
   const groqKey = process.env.GROQ_API_KEY;
+  if (!groqKey) return "{}";
 
-  if (groqKey) {
-    const modelToUse = process.env.GROQ_EXTRACT_MODEL || "openai/gpt-oss-20b";
+  const modelToUse = process.env.GROQ_EXTRACT_MODEL || "openai/gpt-oss-20b";
+
+  for (let attempt = 0; attempt < retries; attempt++) {
     try {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
+        signal: AbortSignal.timeout(10000),
         headers: {
           "Authorization": `Bearer ${groqKey}`,
           "Content-Type": "application/json"
@@ -19,14 +22,27 @@ async function callExtractor(messages) {
         })
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.choices && data.choices.length > 0) {
-          return data.choices[0].message?.content || "{}";
-        }
+      if (res.status === 429 && attempt < retries - 1) {
+        const backoff = 1500 + attempt * 1000;
+        console.warn(`[Extractor Groq 429] Retrying in ${backoff}ms...`);
+        await new Promise(r => setTimeout(r, backoff));
+        continue;
       }
+
+      if (!res.ok) {
+        const errText = await res.text();
+        console.warn(`[Extractor Groq HTTP ${res.status}]: ${errText.slice(0, 200)}`);
+        return "{}";
+      }
+
+      const data = await res.json();
+      if (data.choices && data.choices.length > 0) {
+        return data.choices[0].message?.content || "{}";
+      }
+      return "{}";
     } catch (e) {
-      // Regex fallback will capture all IOCs without hanging
+      console.warn(`[Extractor Attempt ${attempt + 1}/${retries} failed]:`, e.message);
+      if (attempt === retries - 1) return "{}";
     }
   }
 
@@ -185,21 +201,36 @@ export const extractAllThreatIntel = async (turns) => {
   const handles = new Set(identifiers.handles || []);
 
   // 2. Two-tier UPI regex (Issue 2 fix)
-  const rawText = turns.map(t => t.text).join(' ');
+  const rawText = turns.map(t => t.text || '').join(' ');
 
   // Tier-1: known Indian UPI VPA suffixes — high confidence, not emails/URLs
-  const HIGH_CONF_UPI_RE = /[a-zA-Z0-9.\-_]{2,256}@(okaxis|oksbi|okhdfcbank|okicici|ybl|paytm|upi|axl|ibl|apl|hdfcbank|icici)(?=[\s,"'`]|$)/gi;
-  // Tier-2: original loose pattern — catches anything@word, flagged low confidence
-  const LOW_CONF_UPI_RE  = /[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}/g;
+  const UPI_HANDLES = "okaxis|oksbi|okhdfcbank|okicici|okpaytm|sbi|axisbank|axis|ybl|paytm|upi|axl|ibl|apl|hdfcbank|hdfc|icici|kotak|indus|federal|boi|pnb|cnrb|barodampay|freecharge|airtel|jio|slice|jupiteraxis|yapl|rapl|ptaxis|ptsbi|pthdfcbank|pticici|waaxis|wahdfcbank|waicici|wasbi|ikwik|postbank|idbi|unionbank|fbl|fam|naviaxis|yesbank";
+  const HIGH_CONF_UPI_TEST_RE = new RegExp(`[a-zA-Z0-9.\\-_]{2,256}@(${UPI_HANDLES})$`, 'i');
+  const HIGH_CONF_UPI_RE = new RegExp(`[a-zA-Z0-9.\\-_]{2,256}@(${UPI_HANDLES})(?=[\\s,"'\`).;!?]|$)`, 'gi');
+  // Tier-2: loose pattern — catches anything@word that is NOT an email domain
+  const EMAIL_DOMAIN_RE = /\.(com|org|net|in|edu|gov|io|co|biz|info|xyz|top|online|site|work|click)$/i;
+  const LOW_CONF_UPI_RE = /[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}(?![a-zA-Z0-9.\-]*\.[a-zA-Z]{2,})/g;
 
   // Map keyed by normalised id; tier-1 wins over tier-2 for the same id
   const upiMap = new Map();
 
-  // Seed with LLM results — classify by tier-1 test
+  // Seed with LLM results — classify by tier-1 test & skip obvious email addresses
   llmUpiStrings.forEach(id => {
-    const confidence = HIGH_CONF_UPI_RE.test(id) ? 'high' : 'low';
-    HIGH_CONF_UPI_RE.lastIndex = 0; // reset stateful regex after .test()
+    if (!id || !id.includes('@') || EMAIL_DOMAIN_RE.test(id)) return;
+    const confidence = HIGH_CONF_UPI_TEST_RE.test(id) ? 'high' : 'low';
     upiMap.set(id, { id, confidence });
+  });
+
+  // Also parse any embedded upi://pay?pa=... deep-links
+  const upiDeepLinks = rawText.match(/upi:\/\/pay[^\s"'<>]+/gi) || [];
+  upiDeepLinks.forEach(rawUri => {
+    const paMatch = rawUri.match(/[?&]pa=([^&\s"'<>.,;!?)]+)/i);
+    if (paMatch) {
+      const id = decodeURIComponent(paMatch[1]).trim().toLowerCase();
+      if (id.includes('@') && !EMAIL_DOMAIN_RE.test(id)) {
+        upiMap.set(id, { id, confidence: 'high' });
+      }
+    }
   });
 
   // Apply tier-1 regex against raw text
@@ -213,22 +244,33 @@ export const extractAllThreatIntel = async (turns) => {
   const tier2Matches = rawText.match(LOW_CONF_UPI_RE) || [];
   tier2Matches.forEach(match => {
     const id = match.trim().toLowerCase();
-    if (!upiMap.has(id)) {
+    if (!EMAIL_DOMAIN_RE.test(id) && !upiMap.has(id)) {
       upiMap.set(id, { id, confidence: 'low' });
     }
   });
 
-  // Regex: URLs
-  const urlRegex = /https?:\/\/[^\s\/\?#]+\.[^\s\/\?#]+[^\s]*/gi;
+  // Regex: URLs (strip trailing punctuation; keep links strictly HTTP(S))
+  const stripTrailingPunct = (u) => u.replace(/[.,;:!?)'"\]]+$/g, '');
+  const normalizedLinks = links
+    .filter(l => l && typeof l.url === 'string' && /^https?:\/\//i.test(l.url.trim()))
+    .map(l => {
+      const cleanUrl = stripTrailingPunct(l.url.trim());
+      const domain = (l.domain && typeof l.domain === 'string') ? l.domain.trim().toLowerCase() : getDomain(cleanUrl);
+      return {
+        url: cleanUrl,
+        domain: domain || getDomain(cleanUrl),
+        description: l.description || "Shared by attacker"
+      };
+    });
+
+  const urlRegex = /https?:\/\/[^\s\/\?#]+\.[^\s\/\?#]+[^\s"'<>]*/gi;
   const urlMatches = rawText.match(urlRegex);
   if (urlMatches) {
     urlMatches.forEach(url => {
-      const trimmedUrl = url.trim();
+      const trimmedUrl = stripTrailingPunct(url.trim());
       const domain = getDomain(trimmedUrl);
-      
-      // If LLM didn't capture this URL, append it
-      if (!links.some(l => l.url.toLowerCase() === trimmedUrl.toLowerCase())) {
-        links.push({
+      if (!normalizedLinks.some(l => l.url.toLowerCase() === trimmedUrl.toLowerCase())) {
+        normalizedLinks.push({
           url: trimmedUrl,
           domain: domain,
           description: "Extracted via regex fallback"
@@ -237,19 +279,24 @@ export const extractAllThreatIntel = async (turns) => {
     });
   }
 
-  // Regex: Telegram Handles (e.g. @spammer_boss)
-  const handleRegex = /@[a-zA-Z0-9_]{5,32}/g;
-  const handleMatches = rawText.match(handleRegex);
-  if (handleMatches) {
-    handleMatches.forEach(match => handles.add(match.trim()));
+  // Regex: Standalone Telegram Handles (e.g. @spammer_boss — NOT email/UPI domains like foo@okaxis)
+  const handleRegex = /(?:^|[\s,(:;"'])@([a-zA-Z0-9_]{5,32})(?=$|[\s,):;."'!?\x5d])/g;
+  let hMatch;
+  while ((hMatch = handleRegex.exec(rawText)) !== null) {
+    handles.add(`@${hMatch[1]}`);
   }
+  // Remove any LLM-extracted handles that are actually UPI suffixes or email domains
+  const cleanHandles = Array.from(handles).filter(h => {
+    const bare = (h || '').trim().replace(/^@/, '').toLowerCase();
+    return bare.length >= 5 && !new RegExp(`^(${UPI_HANDLES})$`, 'i').test(bare);
+  });
 
-  // Regex: Indian Phone Numbers
-  const phoneRegex = /(?:\+91[\-\s]?)?[6-9]\d{9}/g;
+  // Regex: Indian Phone Numbers (with digit boundaries so bank accounts/cards aren't sliced,
+  // allowing optional separator like 98765-43210 or 98765 43210)
+  const phoneRegex = /(?<!\d)(?:\+91[\-\s]?)?[6-9]\d{4}[\-\s]?\d{5}(?!\d)/g;
   const phoneMatches = rawText.match(phoneRegex);
   if (phoneMatches) {
     phoneMatches.forEach(match => {
-      // Normalize: remove spacing and dash, enforce +91 prefix for consistency
       let clean = match.replace(/[\s\-]/g, '');
       if (!clean.startsWith('+91')) {
         if (clean.startsWith('91') && clean.length === 12) {
@@ -262,27 +309,35 @@ export const extractAllThreatIntel = async (turns) => {
     });
   }
 
+  // Normalize LLM phone numbers too so +919876543210 and 9876543210 dedupe
+  const normalizedPhones = Array.from(new Set(
+    Array.from(phoneNumbers).map(p => {
+      let clean = String(p || '').replace(/[\s\-]/g, '');
+      if (/^[6-9]\d{9}$/.test(clean)) return '+91' + clean;
+      if (/^91[6-9]\d{9}$/.test(clean)) return '+' + clean;
+      return clean;
+    }).filter(Boolean)
+  ));
+
   // 3. Normalization and Deduplication
   return {
     financialDetails: {
       // Each entry: { id: string, confidence: 'high' | 'low' }
       upiIds: Array.from(upiMap.values()),
-      bankAccounts: bankAccounts.map(b => ({
-        accountNumber: b.accountNumber,
-        ifsc: b.ifsc.toUpperCase(),
-        bankName: b.bankName
-      })),
-      cards: Array.from(cards)
+      bankAccounts: bankAccounts
+        .filter(b => b && b.accountNumber)
+        .map(b => ({
+          accountNumber: String(b.accountNumber).trim(),
+          ifsc: b.ifsc ? String(b.ifsc).trim().toUpperCase() : '',
+          bankName: b.bankName ? String(b.bankName).trim() : ''
+        })),
+      cards: Array.from(cards).filter(Boolean).map(c => String(c).trim())
     },
-    links: links.map(l => ({
-      url: l.url,
-      domain: l.domain.toLowerCase(),
-      description: l.description || "Shared by attacker"
-    })),
+    links: normalizedLinks,
     attackerIdentifiers: {
-      phoneNumbers: Array.from(phoneNumbers),
-      aliases: Array.from(aliases),
-      handles: Array.from(handles)
+      phoneNumbers: normalizedPhones,
+      aliases: Array.from(aliases).filter(Boolean).map(a => String(a).trim()),
+      handles: cleanHandles
     }
   };
 };

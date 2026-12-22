@@ -1,8 +1,8 @@
 # Threat Intelligence Extraction Schema
 
-This document defines the schema of the normalized JSON record extracted when a conversation is classified as a scam. The fields are populated by combining Gemini structured tool-calling with a regex validation/fallback layer.
+This document defines the normalized JSON record extracted when a conversation is flagged as a scam. Extraction combines **Groq LPU (`openai/gpt-oss-20b`)** JSON-mode extraction (`agent/src/utils/extractor.js`) with a deterministic 2-tier regex & `upi://pay` parser layer, followed by URLhaus + domain-heuristic enrichment (`backend/src/utils/threatEnricher.js`).
 
-## Normalized JSON Schema
+## Normalized Threat Intelligence Schema
 
 ```json
 {
@@ -10,27 +10,20 @@ This document defines the schema of the normalized JSON record extracted when a 
   "title": "ThreatIntelligenceRecord",
   "type": "object",
   "properties": {
-    "isScam": {
-      "type": "boolean",
-      "description": "True if the conversation is classified as a scam."
-    },
-    "confidence": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1,
-      "description": "Confidence score of the classification."
-    },
-    "classificationReasoning": {
-      "type": "string",
-      "description": "The reasoning behind the classification."
-    },
     "financialDetails": {
       "type": "object",
       "properties": {
         "upiIds": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Unified Payments Interface (UPI) IDs (e.g. payinguser@okaxis)."
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "confidence": { "type": "string", "enum": ["high", "low"] }
+            },
+            "required": ["id", "confidence"]
+          },
+          "description": "Two-tier confidence-labelled UPI Virtual Payment Addresses (e.g. powerdiscom.bill@sbi)."
         },
         "bankAccounts": {
           "type": "array",
@@ -38,17 +31,15 @@ This document defines the schema of the normalized JSON record extracted when a 
             "type": "object",
             "properties": {
               "accountNumber": { "type": "string" },
-              "ifsc": { "type": "string", "description": "Indian Financial System Code (IFSC)." },
+              "ifsc": { "type": "string" },
               "bankName": { "type": "string" }
             },
-            "required": ["accountNumber", "ifsc"]
-          },
-          "description": "Extracted bank account details."
+            "required": ["accountNumber"]
+          }
         },
         "cards": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Credit/debit card numbers or details."
+          "items": { "type": "string" }
         }
       },
       "required": ["upiIds", "bankAccounts", "cards"]
@@ -58,56 +49,46 @@ This document defines the schema of the normalized JSON record extracted when a 
       "items": {
         "type": "object",
         "properties": {
-          "url": { "type": "string", "description": "Full URL path." },
-          "domain": { "type": "string", "description": "Extracted root domain name." },
-          "description": { "type": "string", "description": "Brief description of the context the link was shared in." }
+          "url": { "type": "string" },
+          "domain": { "type": "string" },
+          "description": { "type": "string" }
         },
         "required": ["url", "domain"]
-      },
-      "description": "Web links, domains, or portals shared by the attacker."
+      }
     },
     "attackerIdentifiers": {
       "type": "object",
       "properties": {
-        "phoneNumbers": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Phone numbers shared or mentioned by the attacker."
-        },
-        "aliases": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Names, aliases, handles or display names used by the attacker."
-        },
-        "handles": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Social media handles, Telegram handles starting with @."
-        }
+        "phoneNumbers": { "type": "array", "items": { "type": "string" } },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "handles": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["phoneNumbers", "aliases", "handles"]
     }
   },
-  "required": [
-    "isScam",
-    "confidence",
-    "classificationReasoning",
-    "financialDetails",
-    "links",
-    "attackerIdentifiers"
-  ]
+  "required": ["financialDetails", "links", "attackerIdentifiers"]
 }
 ```
 
+## Session & Enrichment Fields (`Conversation` & `AttackerProfile`)
+
+| Field | Location | Description |
+| :--- | :--- | :--- |
+| `activePersona` | `Conversation`, `AttackerProfile`, `turn` | `KAMLA_DEVI`, `ROHAN_SHARMA`, or `RAJESH_UNCLE` |
+| `scamCategory` | `Conversation`, `AttackerProfile` | Classified scam vector (e.g. `electricity_bill`, `job_offer`, `crypto_investment`, `benign`) |
+| `stallingStage` | `Conversation` | Explicit 1–5 stalling stage progression |
+| `simulatedHumanDelayMs` | `Conversation`, `turn` | Gaussian anti-fingerprinting typing delay (`3800`–`22000` ms) |
+| `turnScores` | `Conversation` | Array of `{ turnNumber, score, reasoning, timestamp }` |
+| `threatEnrichment` | `Conversation`, `AttackerProfile` | `{ urlReputations: [{ url, domain, urlhaus, heuristics, isHighRisk, checkedAt }] }` |
+| `isBlocked`, `blockedAttemptsCount` | `AttackerProfile` | Automated firewall enforcement state and atomic drop counter |
+
 ## Extraction & Normalization Logic
 
-1. **AI Extraction**: Gemini is invoked with specialized Zod schemas to extract structured data in three areas:
-   - Financial Details (`extractFinancialDetails`)
-   - Links & Domains (`extractLinks`)
-   - Attacker Identifiers (`extractAttackerIdentifiers`)
-2. **Regex Validation Fallback**: A regex pass scans the full transcript raw text for specific formats:
-   - **UPI IDs**: `[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}`
-   - **URLs**: `https?:\/\/[^\s]+`
-   - **Telegram Handles**: `@[a-zA-Z0-9_]{5,32}`
-   - **Indian Phone Numbers**: `(?:\+91[\-\s]?)?[6-9]\d{9}`
-3. **Merge & Deduplicate**: The elements from both steps are consolidated, normalized (e.g. converting domains to lowercase, removing formatting from phone numbers), and deduped into the final JSON output record.
+1. **Parallel LLM Extraction**: Groq (`GROQ_EXTRACT_MODEL`, default `openai/gpt-oss-20b`) extracts financial details, phishing links, and attacker identifiers in parallel with a 10 s timeout and 429 retry backoff.
+2. **Deterministic Regex & Deep-Link Layer**:
+   - **UPI IDs (2-Tier)**: High-confidence known Indian PSP/bank handles (`@okaxis`, `@oksbi`, `@okhdfcbank`, `@okicici`, `@sbi`, `@axisbank`, `@ybl`, `@paytm`, `@upi`, `@axl`, `@ibl`, `@apl`, `@hdfcbank`, `@icici`, `@kotak`, etc.) plus `upi://pay?pa=...` deep links; low-confidence fallback filters out standard email domains.
+   - **URLs**: `https?://` links strictly (trailing punctuation stripped); UPI IDs are not placed in `links`.
+   - **Telegram Handles**: Standalone `@handle` tokens only (excludes UPI/email domains).
+   - **Indian Phone Numbers**: Digit-boundary regex normalized to `+91XXXXXXXXXX` (supports optional dash/space separators, does not slice bank accounts/cards).
+3. **Multi-Modal Text/URI Parser**: `extractMultiModalThreats()` parses pre-decoded `qrPayload` (`upi://pay` or `https?://`) and `textOCR` strings. Raw image-buffer decoding and OCR happen upstream.
+4. **Enrichment**: `enrichThreatIntelligence()` inspects both `links` and legacy `phishingUrls`, querying URLhaus (5 s timeout, optional `URLHAUS_AUTH_KEY`) and local domain heuristics (suspicious TLDs, deep subdomains, valid IPv4 hosts).

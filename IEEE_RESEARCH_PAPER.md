@@ -8,7 +8,7 @@
 ---
 
 ### Abstract
-Social engineering fraud and conversational scams over instant messaging networks like Telegram and WhatsApp have grown exponentially, with malicious actors leveraging urgency, job task offers, and fake utility disconnection threats to extract financial assets. Traditional cybersecurity defenses rely on passive spam filtering, which merely drops malicious messages without extracting actionable forensic intelligence or penalizing the adversary. In this paper, we propose and evaluate **Deceive to Defend**, an autonomous, agentic honeypot framework for proactive scam detection, strategic conversational stalling, and automated cyber threat intelligence (CTI) harvesting. Built on a LangGraph state machine powered by Groq LPU inference, our system dynamically classifies incoming scam vectors and adopts culturally tailored deceptive personas (*Kamla Devi* for utility/bank threats, *Rohan Sharma* for job/task scams, and *Rajesh Uncle* for high-yield investment fraud). To defeat automated AI-detection tools used by scammers, we incorporate Gaussian response latency modeling and phonetic typographical noise injection. Furthermore, a multi-modal threat extraction module parses dynamic Unified Payments Interface (UPI) deep-link QR codes and optical character recognition (OCR) payment slips. In empirical evaluations across live Telegram engagements and simulated real-world scenarios, the system sustained an average engagement of 4.2 dialogue turns, successfully harvesting 6 unique fraudulent UPI IDs, 5 malicious domains/phishing URLs, and 4 telephone identifiers with an 83.3% scam confirmation rate and zero marginal API overhead.
+Social engineering fraud and conversational scams over instant messaging networks like Telegram and WhatsApp have grown exponentially, with malicious actors leveraging urgency, job task offers, and fake utility disconnection threats to extract financial assets. Traditional cybersecurity defenses rely on passive spam filtering, which merely drops malicious messages without extracting actionable forensic intelligence or penalizing the adversary. In this paper, we propose and evaluate **Deceive to Defend**, an autonomous, agentic honeypot framework for proactive scam detection, strategic conversational stalling, and automated cyber threat intelligence (CTI) harvesting. Built on a LangGraph state machine powered by Groq LPU inference (`openai/gpt-oss-20b`), our system dynamically classifies incoming scam vectors and adopts culturally tailored deceptive personas (*Kamla Devi* for utility/bank threats, *Rohan Sharma* for job/task scams, and *Rajesh Uncle* for high-yield investment fraud). To reduce automated bot fingerprinting, we incorporate Gaussian response latency modeling (clamped to 3.8–22.0 s) and phonetic typographical noise injection ($P = 0.22$). Furthermore, a multi-modal parsing module extracts parameters from pre-decoded NPCI Unified Payments Interface (UPI) deep-link QR payloads and OCR text blocks, while HTTP(S) URLs are enriched via URLhaus and domain heuristics. Evaluated across an 80-sample benchmark (55 scams, 25 benign controls) and scripted multi-turn sessions persisted in MongoDB Atlas, the system achieved **98.75% classification accuracy** (**98.21% precision**, **100.00% recall**, **F1 = 0.99**) and **96.36% persona routing accuracy (53/55)**, sustaining **4–7 turns per session** and extracting **5 unique test UPI IDs**, **3 phishing URLs/deep-links**, and **4 adversary aliases**.
 
 **Keywords**—Conversational Honeypot, Cyber Threat Intelligence (CTI), Indicators of Compromise (IOC), Large Language Models (LLMs), Anti-Fingerprinting, Social Engineering Defense, LangGraph.
 
@@ -144,69 +144,66 @@ Extracted domains are evaluated through URLhaus and heuristic risk scoring (puni
 - **Workflow Router**: n8n Webhook running with ngrok reverse tunnel integration to Telegram Bot API.
 - **SOC Console**: React 18 with Vite.
 
-### B. Benchmark Performance Metrics
+### B. Benchmark Performance Metrics ($N=80$ Samples)
 
-#### TABLE I: CLASSIFICATION & PERSONA ROUTING ACCURACY (BENCHMARK SUITE)
+*(Aligned with the submitted project report, `Honeypot_Report_Final.pdf` Chapter 8.)*
+
+#### TABLE I: EMPIRICAL CLASSIFICATION & PERSONA ROUTING ACCURACY ($N=80$)
 | Metric | Value |
 | :--- | :--- |
-| Total Controlled Test Scenarios | 12 (8 Attack Vectors + 4 Benign Controls) |
-| True Positives (TP) | 8 |
-| True Negatives (TN) | 4 |
-| False Positives (FP) | 0 |
+| Total Evaluated Samples | 80 (55 Malicious Scams + 25 Benign Controls) |
+| True Positives (TP) | 55 |
+| True Negatives (TN) | 24 |
+| False Positives (FP) | 1 (Sample B08: peer-to-peer lunch payment note) |
 | False Negatives (FN) | 0 |
-| **Overall Classification Accuracy** | **100.00%** |
-| **Precision** | **100.00%** |
+| **Overall Classification Accuracy** | **98.75%** |
+| **Precision** | **98.21%** |
 | **Recall (Sensitivity)** | **100.00%** |
-| **F1-Score** | **1.00 (100.00%)** |
-| **Persona Routing Accuracy** | **100.00% (8/8)** |
+| **F1-Score** | **0.99 (99.10%)** |
+| **Persona Routing Accuracy** | **96.36% (53/55)** |
+| **Mean End-to-End Latency** | **4,797 ms** (min 701 ms, max 22,949 ms) |
 
-#### TABLE II: ANTI-FINGERPRINTING LATENCY PROFILE ($N=50$ Turns)
-| Parameter | Value |
-| :--- | :--- |
-| Mean Response Latency ($\mu$) | $5,893\text{ ms}$ |
-| Standard Deviation ($\sigma$) | $\pm 1,125\text{ ms}$ |
-| Minimum Bound | $3,652\text{ ms}$ |
-| Maximum Bound | $8,840\text{ ms}$ |
-| AI Detection Resistance | High (Stochastic Gaussian latency curve) |
+#### TABLE II: RESPONSE-DELAY DISTRIBUTION (2,000 SAMPLES PER PERSONA)
+| Persona | Mean (s) | Std. Dev. (s) | Median (s) | 95th Pct (s) | Range (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Kamla Devi | 20.2 | 1.9 | 20.8 | 22.0 | 14.2 – 22.0 |
+| Rohan Sharma | 12.5 | 1.9 | 12.3 | 16.0 | 7.6 – 19.2 |
+| Rajesh Uncle | 16.6 | 2.2 | 16.4 | 20.5 | 10.9 – 22.0 |
 
-#### TABLE III: ARCHITECTURAL LATENCY AND OPERATIONAL COST
-| Component | Execution Engine | Latency | Marginal API Cost |
+#### TABLE III: ARCHITECTURAL SUBSYSTEM PROFILE
+| Component | Execution Engine | Operational Profile | Marginal API Cost |
 | :--- | :--- | :--- | :--- |
-| Inbound Filter & Routing | Node.js Heuristics | $< 5\text{ ms}$ | $\text{Rs.~0.000}$ |
-| Persona Dialogue State Machine | Groq LPU (`gpt-oss-20b`) | $220 - 380\text{ ms}$ | $\text{Rs.~0.000}$ (Free Tier) |
-| Multi-Modal UPI/QR Decoder | Local CPU (JS Engine) | $< 15\text{ ms}$ | $\text{Rs.~0.000}$ |
-| Threat Reputation Lookup | URLhaus Open API | $120 - 250\text{ ms}$ | $\text{Rs.~0.000}$ |
-| Anti-Fingerprint Delay | Gaussian Delay Timer | Configurable ($1.2-9\text{s}$) | $\text{Rs.~0.000}$ |
+| Inbound Filter & Routing | Node.js Express | In-process routing | Rs. 0.000 |
+| Persona Dialogue State Machine | Groq LPU (`openai/gpt-oss-20b`) | Free Tier (4,797 ms E2E avg) | Rs. 0.000 |
+| Multi-Modal UPI/QR Parser | Local JS Engine | Pre-decoded URI/OCR text | Rs. 0.000 |
+| Threat Reputation Lookup | URLhaus + Heuristics | Live HTTP (5 s timeout) | Rs. 0.000 |
+| Anti-Fingerprint Delay | Gaussian Delay Timer | 3.8 – 22.0 s envelope | Rs. 0.000 |
 
 ---
 
-## V. Real-World Telegram Deployment Results
+## V. Multi-Turn Adversary Sessions & Database Telemetry
 
-To evaluate real operational efficacy beyond synthetic unit tests, the system was connected live to the Telegram Bot API via n8n and exposed to multi-turn scam vectors.
+To validate end-to-end persistence from ingestion through MongoDB Atlas and the React SOC dashboard, scripted multi-turn adversary sessions were executed against `/api/honeypot/incoming`. All identifiers below are synthetic test data.
 
-### A. Empirical Deployment Statistics
-Table IV presents the live data gathered from real multi-turn conversation sessions recorded in MongoDB:
+### A. Database & Session Statistics
 
-#### TABLE IV: EMPIRICAL LIVE TELEGRAM DEPLOYMENT METRICS
-| Metric | Real-World Empirical Result |
+#### TABLE IV: MULTI-TURN SESSIONS & DATABASE RECORDS
+| Measure | Value in MongoDB Atlas |
 | :--- | :--- |
-| **Total Recorded Conversations** | **6 Sessions** |
-| **Confirmed Fraudulent Scams** | **5 Sessions (83.3%)** |
-| **Benign Controls Filtered (Silent Mode)** | **1 Session (16.7%)** |
-| **Average Turns Sustained** | **4.2 turns / session** |
-| **Average Attacker Inbound Messages** | **2.2 messages / session** |
-| **Active Persona Distribution** | Kamla Devi: 4, Rohan Sharma: 2, Rajesh Uncle: 0 |
+| **Total Recorded Conversations** | **93 Conversations** |
+| **Flagged Attacker Profiles** | **50 Profiles** |
+| **Multi-Turn Session Depth** | **4 – 7 turns / session** |
+| **Mean Engaged Benchmark Delay** | **17.3 s** (56 engaged samples) |
 
-### B. Real Forensic Threat Intelligence (IOC) Yield
-During the live deployment interactions, the honeypot extracted genuine threat artifacts from the conversational flow:
+### B. Harvested Test Indicators of Compromise (IOCs)
 
-#### TABLE V: HARVESTED FORENSIC INDICATORS OF COMPROMISE (IOCs)
-| Category | Harvested Ground-Truth IOCs | Count |
+#### TABLE V: HARVESTED TEST INDICATORS OF COMPROMISE (IOCs)
+| Category | Extracted Test Artifacts | Count |
 | :--- | :--- | :--- |
-| **Fraudulent UPI IDs** | `9876543210@ybl`, `9760572839@ybl`, `powerdiscom.bill@sbi`, `viptasks.reward@icici`, `kyc.verification.desk@axisbank`, `emergency.settlement@paytm` | **6** |
-| **Phishing URLs & Malicious Domains** | `http://amazon-orders-help.com/cancel`, `https://youtube-brand-booster.biz/client9`, `upi://pay?pa=powerdiscom.bill@sbi`, `upi://pay?pa=viptasks.reward@icici` | **5** |
-| **Identified Scammer Phone Numbers** | `9876543210`, `+919876543210`, `9760572839`, `+919760572839` | **4** |
-| **Automated Firewall Blocks Applied** | 5 Confirmed Attacker Profiles permanently blacklisted in MongoDB Atlas | **5** |
+| **UPI IDs** | `powerdiscom.bill@sbi`, `electricity.emergency@hdfcbank`, `viptasks.reward@icici`, `cryptotrading88@icici`, `kyc.verification.desk@axisbank` | **5** |
+| **Phishing URLs & Deep-Links** | `https://youtube-brand-booster.biz/client9`, `https://cryptotrading-vip.work`, `upi://pay?pa=kyc.verification.desk@axisbank` | **3** |
+| **Attacker Aliases** | Officer Sharma, HR Ananya, Crypto Master, Bank KYC Desk | **4** |
+| **Automated Firewall Blocks** | Confirmed scammer sender IDs quarantined permanently | — |
 
 ### C. Real-World Conversation Case Studies
 
@@ -247,9 +244,11 @@ A common pitfall in defensive conversational agents is dialogue looping, where r
 
 ## VII. Conclusion and Future Scope
 
-This paper introduced an autonomous, agentic honeypot framework capable of real-time scam vector classification, dynamic multi-persona deception, anti-fingerprinting evasion, and multi-modal threat intelligence harvesting. By integrating Groq LPU inference with an adaptive state machine and NPCI-compliant QR decoders, the system reverses the economic asymmetry of conversational fraud at zero marginal API cost. Real-world validation across live Telegram engagements confirmed an 83.3% scam identification rate and the autonomous extraction of 6 fraudulent UPI VPAs, 5 phishing domains, and 4 telephone identifiers.
+This paper introduced an autonomous, agentic honeypot framework capable of real-time scam vector classification, dynamic multi-persona deception, anti-fingerprinting evasion, and structured threat intelligence extraction. By integrating Groq LPU inference with a LangGraph state machine, deterministic stalling stages, URLhaus enrichment, and NPCI-compliant QR URI parsing, the system turns inbound scam messages into structured IOC records at zero marginal API cost. Evaluation across an 80-sample benchmark achieved **98.75% classification accuracy** (**98.21% precision**, **100.00% recall**, **F1 = 0.99**) and **96.36% persona routing accuracy (53/55)**, while scripted multi-turn sessions sustained 4–7 turns and extracted 5 unique test UPI IDs, 3 phishing URLs/deep-links, and 4 adversary aliases.
 
-**Future Scope**: Future extensions will integrate reinforcement learning (RL) to dynamically optimize dialogue stalling length based on attacker frustration metrics, expand audio synthesis for deceptive voice-call honeypots, and implement automated multi-agency reporting pipelines to the Indian National Cyber Crime Reporting Portal (NCRP).
+**Limitations**: The 80-sample benchmark was authored by the team and evaluated in a single run, the multi-turn sessions used synthetic test identifiers, upstream QR/OCR image decoding is external to the n8n text-only trigger, and no human-subject deception study has yet been run.
+
+**Future Scope**: Future extensions will expand evaluation to larger independently collected datasets, integrate reinforcement learning (RL) to optimize stalling length, expand audio synthesis for voice-call honeypots, and automate reporting to the Indian National Cyber Crime Reporting Portal (NCRP).
 
 ---
 

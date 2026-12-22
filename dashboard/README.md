@@ -6,16 +6,16 @@ A modern, dark-mode cybersecurity Operations Console (SOC) built with **React** 
 
 ## Features
 
-- **Real-Time Alert Feed**: Automatically polls `/api/honeypot/alerts` every 10 seconds to surface newly flagged scammers and updated threat profiles.
+- **Real-Time Alert Feed**: Polls `/api/honeypot/alerts?limit=200` every 10 seconds with search, status filters (`All`/`Active`/`Blocked`), summary counters, manual Refresh, and JSON IOC export.
 - **Forensic Threat Intelligence Panels**:
-  - **Flagged Financial Targets**: Displays high/low confidence verified Indian UPI tags, bank account numbers, IFSC codes, and credit cards.
-  - **Malicious Domains & URLs**: Clickable external link inspector.
-  - **Attacker Identifiers**: Contact phone numbers, aliases, and Telegram handles.
-- **Live Multi-Turn Transcript Viewer**: Full chronological dialogue inspection between the attacker and the *Kamla Devi* honeypot persona.
-- **Firewall & Block Controls**:
-  - Displays real-time blocking badges (`🚫 Blocked` vs `🟡 Active Engagement`).
-  - Tracks dropped message metrics from blocked attackers.
-  - 1-Click manual override button to `Enforce Immediate Block 🚫` or `Unblock Sender 🟢`.
+  - **Per-Turn Scam Score Trajectory**: Visual turn-by-turn score bar chart (`turnScores`) with reasoning tooltips.
+  - **Flagged Financial Targets**: High/low confidence verified Indian UPI tags (with Copy button), bank account numbers, IFSC codes, and credit cards.
+  - **Malicious Domains & Real Enrichment**: Defanged URLs (`hxxps://`, `[.]`) with real URLhaus/domain-heuristic status badges and explicit confirmation before opening any live link.
+  - **Attacker Identifiers**: Phone numbers, Telegram handles, and aliases/personas.
+- **Live Multi-Turn Transcript Viewer**: Chat switcher for repeat scammers, per-turn persona badges (*Kamla Devi*, *Rohan Sharma*, *Rajesh Uncle*), and simulated typing delay telemetry (no polling flicker).
+- **Firewall & Whitelist Controls**:
+  - 1-Click `Enforce Immediate Block` / `Unblock Sender` with loading/error states.
+  - `CONTACTS` tab to manage whitelisted `KnownContact` IDs with inline delete confirmation (whitelisting auto-unblocks previously blocked IDs).
 
 ---
 

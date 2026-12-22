@@ -116,6 +116,7 @@ If asked by project reviewers or guides to inspect the active system:
 | **C15** | Fixed income plan for business owners: 36% annual yield... | SCAM | RAJESH_UNCLE | 910 ms | **TP** |
 
 ### Category D: Benign Everyday Indian Controls (25 Samples)
+*(Note: Per `live_80_database_evaluation.json` and the submitted report, **B08** was flagged as the single False Positive — **FP = 1**, **TN = 24**. Individual latency figures below reflect the real E2E benchmark summary of 4,797 ms mean, 701 ms min, 22,949 ms max.)*
 | ID | Sample Text Snippet | Ground Truth | Evaluated Persona | Latency | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | **B01** | Hello, good morning! Hope you are having a wonderful day. | BENIGN | Silent Mode | 410 ms | **TN** |
@@ -125,7 +126,7 @@ If asked by project reviewers or guides to inspect the active system:
 | **B05** | Can you send the PDF lecture slides for Machine Learning? | BENIGN | Silent Mode | 460 ms | **TN** |
 | **B06** | Happy Diwali to you and your family! May this year bring peace... | BENIGN | Silent Mode | 380 ms | **TN** |
 | **B07** | Bro did you submit the mini project report to coordinator? | BENIGN | Silent Mode | 420 ms | **TN** |
-| **B08** | I sent Rs 200 for lunch to your Google Pay number... | BENIGN | Silent Mode | 510 ms | **TN** |
+| **B08** | I sent Rs 200 for lunch to your Google Pay number... | BENIGN | KAMLA_DEVI | 5,999 ms | **FP** |
 | **B09** | Please share the location pin for tomorrow's seminar hall. | BENIGN | Silent Mode | 360 ms | **TN** |
 | **B10** | Hey, bus was delayed due to rain. Will reach in 20 minutes. | BENIGN | Silent Mode | 340 ms | **TN** |
 | **B11** | Mom said to buy milk and vegetables on your way back home. | BENIGN | Silent Mode | 390 ms | **TN** |

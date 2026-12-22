@@ -1,22 +1,5 @@
 import mongoose from 'mongoose';
-
-// UPI ID entry with confidence tier (Issue 2)
-const upiIdSchema = new mongoose.Schema({
-  id:         { type: String, default: '' },
-  confidence: { type: String, enum: ['high', 'low'], default: 'low' }
-}, { _id: false });
-
-const bankAccountSchema = new mongoose.Schema({
-  accountNumber: { type: String, default: '' },
-  ifsc: { type: String, default: '' },
-  bankName: { type: String, default: '' }
-}, { _id: false });
-
-const linkSchema = new mongoose.Schema({
-  url: { type: String, default: '' },
-  domain: { type: String, default: '' },
-  description: { type: String, default: '' }
-}, { _id: false });
+import { upiIdSchema, bankAccountSchema, linkSchema } from './sharedSchemas.js';
 
 const attackerProfileSchema = new mongoose.Schema({
   senderId: {
@@ -28,6 +11,14 @@ const attackerProfileSchema = new mongoose.Schema({
   senderName: {
     type: String,
     default: ''
+  },
+  activePersona: {
+    type: String,
+    default: 'KAMLA_DEVI'
+  },
+  scamCategory: {
+    type: String,
+    default: 'general_fraud'
   },
   isScam: {
     type: Boolean,
@@ -67,6 +58,10 @@ const attackerProfileSchema = new mongoose.Schema({
     cards: [{ type: String }]
   },
   links: [linkSchema],
+  threatEnrichment: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
   attackerIdentifiers: {
     phoneNumbers: [{ type: String }],
     aliases: [{ type: String }],

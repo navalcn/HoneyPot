@@ -87,30 +87,31 @@ Use this content directly inside your presentation template: **`Major FINAL temp
 ---
 
 ### SLIDE 9: Experimental Results & Benchmarking
-* **Controlled Benchmark (12 Test Scenarios)**:
-  - **Scam Detection Accuracy**: **100.00%** (Precision: 100%, Recall: 100%, F1: 1.00)
-  - **Persona Routing Accuracy**: **100.00% (8/8)**
-  - **False Positive Rate**: **0.00%** (Benign greetings reliably kept silent)
-* **Anti-Fingerprinting Latency Profile ($N=50$ Turns)**:
-  - Mean Latency ($\mu$): **$5,893\text{ ms}$** ($\sigma = \pm 1,125\text{ ms}$)
-  - Range: $3,652\text{ ms} - 8,840\text{ ms}$ (Stochastic Gaussian distribution)
-* **Architectural Latency & Cost**:
-  - Groq LPU Inference: **$220 - 380\text{ ms}$**
-  - Marginal API Operating Cost: **Rs. 0.000** (Free-tier open-weights execution)
+* **Controlled 80-Sample Benchmark (Aligned with Submitted Report)**:
+  - **Scam Detection Accuracy**: **98.75%** (TP: 55, TN: 24, FP: 1 [B08], FN: 0)
+  - **Precision / Recall / F1**: **98.21% / 100.00% / 0.99 (99.10%)**
+  - **Persona Routing Accuracy**: **96.36% (53/55)**
+  - **Mean End-to-End Latency**: **4,797 ms** (min 701 ms, max 22,949 ms, incl. DB writes)
+* **Response-Delay Distribution (2,000 Samples per Persona)**:
+  - **Rohan Sharma**: mean **12.5 s** ($\sigma = 1.9\text{ s}$)
+  - **Rajesh Uncle**: mean **16.6 s** ($\sigma = 2.2\text{ s}$)
+  - **Kamla Devi**: mean **20.2 s** ($\sigma = 1.9\text{ s}$, max 22.0 s)
+* **Operating Cost**:
+  - **Marginal API Cost**: **Rs. 0.000** (Free-tier open-weights execution on Groq LPUs)
 
 ---
 
-### SLIDE 10: Live Real-World Deployment Data (Telegram & MongoDB Atlas)
-* **Empirical Live Telemetry**:
-  - Total Recorded Sessions: **6 Live Sessions**
-  - Confirmed Scams Identified: **5 Sessions (83.3%)**
-  - Average Sustained Turns: **4.2 turns / session**
-  - Active Personas Triggered: Kamla Devi: 4, Rohan Sharma: 2
-* **Harvested Ground-Truth Indicators of Compromise (IOCs)**:
-  - **6 Fraudulent UPI IDs**: `9876543210@ybl`, `9760572839@ybl`, `powerdiscom.bill@sbi`, `viptasks.reward@icici`, `kyc.verification.desk@axisbank`, `emergency.settlement@paytm`
-  - **5 Phishing URLs & Domains**: `http://amazon-orders-help.com/cancel`, `https://youtube-brand-booster.biz/client9`, UPI deep links
-  - **4 Attacker Mobile Identifiers**: `9876543210`, `+919876543210`, `9760572839`, `+919760572839`
-  - **Firewall Enforcement**: 5 Confirmed Attacker Profiles permanently blacklisted in database.
+### SLIDE 10: Multi-Turn Adversary Sessions & MongoDB Atlas Telemetry
+* **Database & Session Telemetry (Synthetic Test Sessions)**:
+  - Total Recorded Conversations in DB: **93 Conversations**
+  - Flagged Attacker Profiles in DB: **50 Profiles**
+  - Multi-Turn Session Depth: **4 – 7 turns / session**
+  - Mean Engaged Benchmark Delay: **17.3 s** (56 engaged samples)
+* **Harvested Test Indicators of Compromise (IOCs)**:
+  - **5 Unique Test UPI IDs**: `powerdiscom.bill@sbi`, `electricity.emergency@hdfcbank`, `viptasks.reward@icici`, `cryptotrading88@icici`, `kyc.verification.desk@axisbank`
+  - **3 Phishing URLs & Deep-Links**: `https://youtube-brand-booster.biz/client9`, `https://cryptotrading-vip.work`, `upi://pay?pa=kyc.verification.desk@axisbank`
+  - **4 Attacker Aliases**: Officer Sharma, HR Ananya, Crypto Master, Bank KYC Desk
+  - **Firewall Enforcement**: Confirmed scammer sender IDs permanently blocked in database.
 
 ---
 

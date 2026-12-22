@@ -6,13 +6,12 @@ venv/
 __pycache__/
 *.py[cod]
 
-# Environment variables & secrets
+# Environment variables & secrets (keep .env.example tracked)
 .env
 .env.local
-.env.example
+!.env.example
 
 # College templates and reference PDFs
-Honeypot IEEE Paper.pdf
 Major_Project_Phase3_PPT.pptx
 Open day_Poster_Presentation_Template.pptx
 Major FINAL temp.pptx
@@ -30,6 +29,3 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
-
-build_final_deck.py
-generate_diagram.py

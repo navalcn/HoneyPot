@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { upiIdSchema, bankAccountSchema, linkSchema } from './sharedSchemas.js';
 
 const turnSchema = new mongoose.Schema({
   role: {
@@ -10,29 +11,19 @@ const turnSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  activePersona: {
+    type: String,
+    default: null
+  },
+  humanDelayMs: {
+    type: Number,
+    default: 0
+  },
   timestamp: {
     type: Date,
     default: Date.now
   }
 });
-
-// UPI ID entry with confidence tier (Issue 2)
-const upiIdSchema = new mongoose.Schema({
-  id:         { type: String, default: '' },
-  confidence: { type: String, enum: ['high', 'low'], default: 'low' }
-}, { _id: false });
-
-const bankAccountSchema = new mongoose.Schema({
-  accountNumber: { type: String, default: '' },
-  ifsc: { type: String, default: '' },
-  bankName: { type: String, default: '' }
-}, { _id: false });
-
-const linkSchema = new mongoose.Schema({
-  url: { type: String, default: '' },
-  domain: { type: String, default: '' },
-  description: { type: String, default: '' }
-}, { _id: false });
 
 const threatIntelligenceSchema = new mongoose.Schema({
   financialDetails: {
@@ -73,7 +64,7 @@ const conversationSchema = new mongoose.Schema({
     default: 0
   },
   // Per-turn score history (Issue 4).
-  // Each entry records the scam-likelihood score Mistral assigned on that attacker turn.
+  // Each entry records the scam-likelihood score assigned by the active LLM (Groq) on that attacker turn.
   // Exposed via GET /api/honeypot/conversations/:chatId so the dashboard can chart the trajectory.
   turnScores: [{
     turnNumber: { type: Number, required: true },
@@ -104,6 +95,10 @@ const conversationSchema = new mongoose.Schema({
   scamCategory: {
     type: String,
     default: 'general_fraud'
+  },
+  stallingStage: {
+    type: Number,
+    default: 1
   },
   simulatedHumanDelayMs: {
     type: Number,

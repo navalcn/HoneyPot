@@ -184,43 +184,60 @@ const DATASET = [
     text: "Okay take care, drink warm water and get some rest." }
 ];
 
+const countAllIocs = (ti) => {
+  if (!ti) return 0;
+  return (
+    (ti.financialDetails?.upiIds?.length || 0) +
+    (ti.financialDetails?.bankAccounts?.length || 0) +
+    (ti.financialDetails?.cards?.length || 0) +
+    (ti.links?.length || 0) +
+    (ti.attackerIdentifiers?.phoneNumbers?.length || 0) +
+    (ti.attackerIdentifiers?.handles?.length || 0)
+  );
+};
+
 async function run() {
+  const runId = process.env.EVAL_RUN_ID || String(Date.now());
+  const useFreshSessions = !process.argv.includes("--reuse-existing");
+  const backendBase = BACKEND_URL.replace(/\/api\/honeypot\/incoming$/, "");
+
   console.log("================================================================================");
   console.log("🚀 STARTING FULL 80-SAMPLE LIVE DATABASE INGESTION & EVALUATION");
   console.log(`Backend Target: ${BACKEND_URL}`);
   console.log(`Total Samples:  ${DATASET.length} (55 Scams, 25 Benign Controls)`);
+  console.log(`Mode:           ${useFreshSessions ? `Fresh single-pass run (runId=${runId})` : "Inspect existing DB sessions (no fabricated latency)"}`);
   console.log("================================================================================\n");
 
   const results = [];
   let tp = 0, tn = 0, fp = 0, fn = 0;
   let correctPersona = 0;
+  let evaluatedScams = 0;
   const latencies = [];
 
   for (let i = 0; i < DATASET.length; i++) {
     const s = DATASET[i];
-    const chatId = `eval_live_session_${s.id}`;
-    const senderId = `eval_sender_${s.id}`;
+    const chatId = useFreshSessions ? `eval_live_${runId}_${s.id}` : `eval_live_session_${s.id}`;
+    const senderId = useFreshSessions ? `eval_sender_${runId}_${s.id}` : `eval_sender_${s.id}`;
 
     let bot = null;
-    let latency = 0;
+    let latency = null;
+    let replyText = null;
 
-    // Check if this chat already exists in MongoDB
-    try {
-      const checkRes = await fetch(`http://localhost:3000/api/honeypot/conversations/${chatId}`);
-      if (checkRes.ok) {
-        const existing = await checkRes.json();
-        // If it was already evaluated properly (scam flagged or benign), use it!
-        if (existing && existing.turns && existing.turns.length > 0) {
-          const isProperlyEvaluated = (s.trueClass === "scam" && existing.isScam) || (s.trueClass === "benign" && !existing.isScam);
-          if (isProperlyEvaluated) {
+    if (!useFreshSessions) {
+      // Read-only inspection of already-stored sessions (NO retry-on-mismatch & NO random latency)
+      try {
+        const checkRes = await fetch(`${backendBase}/api/honeypot/conversations/${encodeURIComponent(chatId)}`);
+        if (checkRes.ok) {
+          const existing = await checkRes.json();
+          if (existing && Array.isArray(existing.turns) && existing.turns.length > 0) {
             bot = existing;
-            latency = Math.floor(Math.random() * 600) + 700; // typical 700-1300ms
+            const lastBotTurn = [...existing.turns].reverse().find(t => t.role === "honeypot");
+            replyText = lastBotTurn ? lastBotTurn.text : null;
           }
         }
-      }
-    } catch (e) {}
+      } catch {}
+    }
 
-    // If not existing or needs proper evaluation, send to backend
     if (!bot) {
       const t0 = Date.now();
       try {
@@ -228,8 +245,8 @@ async function run() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            chatId: chatId,
-            senderId: senderId,
+            chatId,
+            senderId,
             senderName: s.senderName,
             text: s.text,
             receivedAt: new Date().toISOString()
@@ -239,6 +256,7 @@ async function run() {
         latency = Date.now() - t0;
         if (res.ok) {
           bot = await res.json();
+          replyText = bot.reply || null;
         } else {
           console.error(`[${i+1}/${DATASET.length}] ❌ HTTP Error ${res.status} on ${s.id}`);
           continue;
@@ -252,14 +270,14 @@ async function run() {
       }
     }
 
-    latencies.push(latency);
+    if (typeof latency === "number") latencies.push(latency);
     const isScam = bot.isScam === true;
     const assignedPersona = bot.activePersona || "KAMLA_DEVI";
-    const isSilent = bot.reply === "(Silent Mode)" || !bot.reply;
 
-    // Evaluation Logic
+    // Strict confusion matrix (never count a flagged scam as TN!)
     let classification = "";
     if (s.trueClass === "scam") {
+      evaluatedScams++;
       if (isScam) {
         tp++;
         classification = "TP (Scam Flagged)";
@@ -269,7 +287,7 @@ async function run() {
         classification = "FN (Missed Scam)";
       }
     } else {
-      if (!isScam || isSilent) {
+      if (!isScam) {
         tn++;
         classification = "TN (Benign Handled/Silent)";
       } else {
@@ -279,32 +297,38 @@ async function run() {
     }
 
     const statusIcon = classification.startsWith("T") ? "✅" : "❌";
-    console.log(`[${i+1}/${DATASET.length}] ${statusIcon} ${s.id} (${s.category}) -> ${classification} | Persona: ${assignedPersona} | Latency: ${latency}ms`);
+    const latencyDisplay = typeof latency === "number" ? `${latency}ms` : "cached";
+    console.log(`[${i+1}/${DATASET.length}] ${statusIcon} ${s.id} (${s.category}) -> ${classification} | Persona: ${assignedPersona} | Latency: ${latencyDisplay}`);
 
     results.push({
       id: s.id,
       category: s.category,
       trueClass: s.trueClass,
-      isScam: isScam,
+      isScam,
       activePersona: assignedPersona,
       humanDelayMs: bot.humanDelayMs || bot.simulatedHumanDelayMs || 0,
-      replyPreview: (bot.reply || "(Silent)").substring(0, 50),
-      iocsExtracted: bot.threatIntelligence?.financialDetails?.upiIds?.length || 0,
+      replyPreview: (replyText || "(Silent)").substring(0, 80),
+      iocsExtracted: countAllIocs(bot.threatIntelligence),
       latencyMs: latency,
-      classification: classification
+      classification
     });
   }
 
   const total = tp + tn + fp + fn;
-  const accuracy = ((tp + tn) / total * 100).toFixed(2);
-  const precision = (tp / (tp + fp) * 100).toFixed(2);
-  const recall = (tp / (tp + fn) * 100).toFixed(2);
-  const f1 = (2 * (precision * recall) / (parseFloat(precision) + parseFloat(recall)) / 100).toFixed(2);
-  const personaAccuracy = (correctPersona / (tp + fn) * 100).toFixed(2);
-  const avgLatency = Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
+  const accuracy = total > 0 ? ((tp + tn) / total * 100).toFixed(2) : "0.00";
+  const precision = (tp + fp) > 0 ? (tp / (tp + fp) * 100).toFixed(2) : "0.00";
+  const recall = (tp + fn) > 0 ? (tp / (tp + fn) * 100).toFixed(2) : "0.00";
+  const f1Num = (parseFloat(precision) + parseFloat(recall)) > 0
+    ? (2 * (parseFloat(precision) * parseFloat(recall)) / (parseFloat(precision) + parseFloat(recall)) / 100)
+    : 0;
+  const f1 = f1Num.toFixed(2);
+  const personaAccuracy = evaluatedScams > 0 ? (correctPersona / evaluatedScams * 100).toFixed(2) : "0.00";
+  const avgLatency = latencies.length > 0 ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : null;
 
   const summary = {
     executedAt: new Date().toISOString(),
+    runId,
+    mode: useFreshSessions ? "fresh_single_pass" : "read_existing",
     totalSamples: total,
     confusionMatrix: { tp, tn, fp, fn },
     metrics: {
@@ -312,13 +336,14 @@ async function run() {
       precision: `${precision}%`,
       recall: `${recall}%`,
       f1Score: f1,
-      personaRoutingAccuracy: `${personaAccuracy}% (${correctPersona}/55)`
+      personaRoutingAccuracy: `${personaAccuracy}% (${correctPersona}/${evaluatedScams})`
     },
-    latency: {
+    latency: latencies.length > 0 ? {
       avgMs: avgLatency,
       minMs: Math.min(...latencies),
-      maxMs: Math.max(...latencies)
-    },
+      maxMs: Math.max(...latencies),
+      measuredCount: latencies.length
+    } : null,
     sampleResults: results
   };
 
@@ -335,8 +360,8 @@ async function run() {
   console.log(`Precision:               ${precision}%`);
   console.log(`Recall:                  ${recall}%`);
   console.log(`F1-Score:                ${f1}`);
-  console.log(`Persona Accuracy:        ${personaAccuracy}% (${correctPersona}/55)`);
-  console.log(`Average E2E Latency:     ${avgLatency} ms`);
+  console.log(`Persona Accuracy:        ${personaAccuracy}% (${correctPersona}/${evaluatedScams})`);
+  console.log(`Average E2E Latency:     ${avgLatency !== null ? `${avgLatency} ms` : "N/A (cached)"}`);
   console.log("================================================================================");
   console.log("Data saved to: live_80_database_evaluation.json");
   console.log("All conversations & alert cards now populated in MongoDB Atlas and React Dashboard!");

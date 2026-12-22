@@ -2,7 +2,8 @@ import { ChatMistralAI } from "@langchain/mistralai";
 import { SystemMessage, HumanMessage, AIMessage } from "@langchain/core/messages";
 import { StateGraph, START, END, Annotation } from "@langchain/langgraph";
 import { z } from "zod";
-import { PERSONA } from "./config/persona.js";
+// LEGACY / FALLBACK GRAPH (Mistral). Primary active engine is graphGroq.js.
+import { PERSONA, SCORING_PROMPT } from "./config/persona.js";
 import { extractAllThreatIntel } from "./utils/extractor.js";
 
 // 1. Define the conversation state schema
@@ -90,7 +91,7 @@ async function scoreTurnNode(state) {
 
     // Format the messages for the LangChain agent
     const formattedMessages = [
-      new SystemMessage(PERSONA.scoringPrompt),
+      new SystemMessage(SCORING_PROMPT),
       ...state.messages.map(m => {
         return isHumanMessage(m) ? new HumanMessage(m.content) : new AIMessage(m.content);
       })
@@ -114,7 +115,7 @@ async function scoreTurnNode(state) {
   }
 }
 
-// 3. Node: Generate conversational reply in character (Margaret persona)
+// 3. Node: Generate conversational reply in character (Kamla Devi persona)
 async function generateReplyNode(state) {
   try {
     const model = getModel();
@@ -228,17 +229,12 @@ async function classificationNode(state) {
 
 // 5. Conditional router edge logic
 function routeConversation(state) {
-  const maxTurns = 15;
-  
+  const maxTurns = 12;
+
   console.log(`Routing evaluation -> Turn Count: ${state.turnCount}/${maxTurns}, Current Turn Scam Score: ${state.scamScore}`);
 
   if (state.turnCount >= maxTurns) {
     console.log("Hard turn cap reached. Routing to classification.");
-    return "classify";
-  }
-
-  if (state.scamScore >= 8) {
-    console.log("High scam score detected. Routing to classification.");
     return "classify";
   }
 

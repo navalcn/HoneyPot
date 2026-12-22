@@ -29,22 +29,24 @@ The `agent/` module contains the LangGraph state machine, the Groq LPU inference
 ## Core Components
 
 ### 1. `src/graphGroq.js`
-- Powered by **Groq LPUs** using `openai/gpt-oss-20b` (sub-300ms inference latency).
-- **Single-Pass Evaluation**: Combines scam-likelihood scoring (0-10 scale) and stalling dialogue generation in a single LPU call.
+- Powered by **Groq LPUs** using `openai/gpt-oss-20b` (15s timeout, 429 exponential backoff, resilient JSON parsing).
+- **Single-Pass Evaluation**: Combines scam-likelihood scoring (0–10 scale), category classification, adaptive persona selection, and stalling dialogue generation in one Groq call.
+- **Persona Lock & 5-Stage Progression**: Once a scam conversation starts, `activePersona` stays locked so the persona never flips mid-chat, and `stallingStage` progresses deterministically from Stage 1 (Hook) to Stage 5 (Disengagement at `turnCount >= 12`).
+- **Persona-Consistent Disengagement**: Final goodbye messages match the active persona (*Kamla Devi*, *Rohan Sharma*, or *Rajesh Uncle*).
 - **Smart Silent Mode**: If incoming message is a neutral greeting (`"Hi"`, `"Hello"`, `"test"`) with `scamScore <= 2`, sets `reply: null` to avoid blowing cover.
-- **Stalling Threshold**: Keeps the conversation active for up to 12 turns to maximize intelligence gathering before graceful disengagement.
 
-### 2. `src/config/persona.js` (*Kamla Devi*)
-- **Persona**: 65-year-old retired schoolteacher living in Jaipur, texting on a budget Android smartphone. Gullible, polite, easily frightened by official-sounding threats, clumsy with digital payments.
-- **5-Stage Stalling Playbook**:
-  1. *Stage 1 (Hook & Panic)*: Reacts with genuine worry or excitement; asks the scammer for guidance.
-  2. *Stage 2 (Fake App UI Confusion)*: Pretends to open PhonePe/GPay/Amazon; describes loading spinners or password screens.
-  3. *Stage 3 (Simulated Payment Failure)*: Claims the app failed or UPI server timed out; asks the scammer for a backup UPI ID, QR code, or direct bank account number.
-  4. *Stage 4 (OTP Confusion)*: Claims SMS OTP arrived in Hindi or has expired numbers; asks for alternative verification.
-  5. *Stage 5 (Disengagement)*: Gracefully disengages by claiming her tea is ready or she needs to consult her grandson Aarav.
+### 2. `src/config/persona.js` (3 Adaptive Personas)
+- **`KAMLA_DEVI`**: 65-year-old retired schoolteacher in Jaipur (electricity bills, bank KYC, authority threats).
+- **`ROHAN_SHARMA`**: 21-year-old engineering student in Delhi (part-time job, YouTube/review task scams).
+- **`RAJESH_UNCLE`**: 52-year-old textile shopkeeper in Surat (crypto, forex, high-yield investment scams).
+- Also exports `SCORING_PROMPT` and `SCAM_CATEGORIES` shared across graphs.
 
-### 3. `src/utils/extractor.js` (Forensic Threat Extractor)
+### 3. `src/utils/antiFingerprint.js`
+- Computes Gaussian human typing latency (`3.8s – 22.0s`, persona-specific speeds) and injects Hinglish/English phonetic typos (`P = 0.22` in `graphGroq.js`).
+
+### 4. `src/utils/extractor.js` & `src/utils/multimodalExtractor.js`
 - **2-Tier Indian UPI Regex Engine**:
-  - *Tier 1 (High Confidence)*: Matches verified Indian UPI VPA suffixes (`@okaxis`, `@oksbi`, `@okhdfcbank`, `@okicici`, `@ybl`, `@paytm`, `@upi`, `@axl`, `@ibl`, `@apl`, `@hdfcbank`, `@icici`).
-  - *Tier 2 (Low Confidence)*: Catches arbitrary `@suffix` patterns without false positives on standard email addresses.
-- **Parallel LLM Extraction**: Extracts Bank Account Numbers, IFSC codes, bank names, credit/debit cards, phishing links/domains, and Telegram `@handles` / phone numbers concurrently.
+  - *Tier 1 (High Confidence)*: Verified Indian UPI PSP/bank handles (`@okaxis`, `@oksbi`, `@okhdfcbank`, `@okicici`, `@sbi`, `@axisbank`, `@ybl`, `@paytm`, `@upi`, `@axl`, `@ibl`, `@apl`, `@hdfcbank`, `@icici`, `@kotak`, etc.) plus `upi://pay?pa=...` deep-links.
+  - *Tier 2 (Low Confidence)*: Catches unknown `@suffix` patterns while filtering out standard email domains.
+- **Parallel LLM Extraction**: Extracts bank account numbers, IFSC codes, bank names, cards, HTTP(S) phishing links (stripping trailing punctuation), phone numbers (with digit boundaries), aliases, and standalone Telegram `@handles`.
+- **Multi-Modal Text/URI Parser**: Parses pre-decoded `upi://pay` QR URIs and OCR text blocks (image-buffer decoding/OCR happens upstream).

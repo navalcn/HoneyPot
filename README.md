@@ -29,11 +29,11 @@ An autonomous, active-engagement cybersecurity honeypot designed to detect finan
                         ┌───────────────────────────────────────────────────────────┐
                         │             LangGraph Autonomous Agent Engine             │
                         │                                                           │
-                        │  • Groq LPU (<300ms Inference via openai/gpt-oss-20b)     │
+                        │  • Groq LPU Inference (openai/gpt-oss-20b)                │
                         │  • Scam-Likelihood Scoring (0 - 10)                       │
                         │  • Smart Silent Mode (score <= 2 -> No reply)             │
-                        │  • Kamla Devi 5-Stage Deceptive Stalling Persona          │
-                        │  • Multi-Turn State Machine (Stalls up to 12 turns)       │
+                        │  • 3 Adaptive Personas (Kamla, Rohan, Rajesh)             │
+                        │  • Persona Lock + 5-Stage Stalling Progression (12 turns) │
                         └─────────────────────────────┬─────────────────────────────┘
                                                       │
                                                       ▼
@@ -106,6 +106,8 @@ Honeypot/
 
 ## Quick Start Guide
 
+> **Full Docker n8n + ngrok + Telegram setup guide:** see [RUNNING.md](RUNNING.md).
+
 ### Prerequisites
 - **Node.js**: v18.0.0 or higher
 - **MongoDB**: MongoDB Atlas URI or local instance
@@ -163,16 +165,18 @@ Honeypot/
 | `GET` | `/api/honeypot/conversations` | Lists all conversation records |
 | `GET` | `/api/honeypot/conversations/:chatId` | Returns the full multi-turn transcript and turn scores for a chat session |
 | `POST` | `/api/honeypot/block-toggle` | Manually blocks or unblocks a `senderId` from the SOC console |
-| `POST` | `/api/honeypot/whitelist` | Whitelists a sender ID to bypass the honeypot pipeline |
+| `GET` | `/api/honeypot/contacts` | Lists all whitelisted known contacts |
+| `POST` | `/api/honeypot/whitelist` | Whitelists a sender ID to bypass the honeypot pipeline (auto-unblocks if previously blocked) |
+| `DELETE` | `/api/honeypot/contacts/:senderId` | Removes a sender ID from the whitelist |
 | `GET` | `/health` | Health-check endpoint verifying server uptime and MongoDB connection |
 
 ---
 
 ## Key Features
 
-- ⚡ **Ultra-Low Latency (<300ms)**: Direct Groq LPU inference using `openai/gpt-oss-20b`.
+- ⚡ **Fast Groq LPU Inference**: Uses `openai/gpt-oss-20b` (measured 4,797 ms mean end-to-end latency in the 80-sample benchmark including LangGraph orchestration and MongoDB Atlas writes).
 - 🤫 **Smart Silent Mode**: Ignores neutral greetings (`"Hi"`, `"Hello"`) without alerting attackers.
-- 👵 **Kamla Devi Persona**: 5-stage progressive stalling playbook (feigning panic, fake app loading, UPI failure, asking for backup QR/accounts).
-- 🔍 **Forensic Extraction**: 2-tier high-confidence Indian UPI regex + parallel LLM extraction for bank details, cards, URLs, and phone numbers.
-- 🚫 **Automated Threat Firewall**: Permanently blocks confirmed scammers once engagement concludes, dropping all subsequent inbound messages.
-- 📊 **Real-Time SOC Console**: Clean, dark-mode threat monitoring dashboard with 1-click firewall controls.
+- 🎭 **3 Adaptive Personas + 5-Stage Stalling**: Routes scams to *Kamla Devi*, *Rohan Sharma*, or *Rajesh Uncle*, locks the persona mid-conversation, and advances deterministically across 5 stalling stages up to 12 turns.
+- 🔍 **Forensic Extraction & Enrichment**: 2-tier Indian UPI regex + `upi://pay` QR URI/OCR text parser + parallel LLM extraction + URLhaus & domain heuristic enrichment.
+- 🚫 **Automated Threat Firewall**: Permanently blocks confirmed scammers once engagement concludes, atomically counting dropped inbound messages.
+- 📊 **Real-Time SOC Console**: Dark-mode dashboard with search/filter, score trajectory bars, defanged phishing links, real URLhaus badges, chat switcher, IOC JSON export, whitelist manager, and 1-click block/unblock.
