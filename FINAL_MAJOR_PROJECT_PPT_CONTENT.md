@@ -43,7 +43,7 @@ Use this content directly inside your presentation template: **`Major FINAL temp
 ### SLIDE 5: Overall System Architecture
 *(Display the 5-Tier Architecture Flowchart from Section III)*
 * **Tier 1: Ingestion & Safety Firewall**: Webhook ingestion via n8n from Telegram; Known-contact whitelist check; Automated block enforcement for known scammers; Per-chat concurrency serializer.
-* **Tier 2: LangGraph Agent Engine**: Fast Groq LPU inference (`openai/gpt-oss-20b`, <350ms); 0–10 scam scoring; Smart Silent Mode (score $\le 2$ remains silent for neutral greetings).
+* **Tier 2: LangGraph Agent Engine**: Groq LPU inference (`openai/gpt-oss-20b`, 4,797 ms mean E2E latency incl. DB writes); 0–10 scam scoring; Smart Silent Mode (score $\le 2$ remains silent for neutral greetings).
 * **Tier 3: Anti-Fingerprinting Engine**: Dynamic response latency timer $T_{\text{delay}} = T_{\text{think}} + T_{\text{type}} + \text{Jitter}$; Hinglish mobile typo generator.
 * **Tier 4: Forensic Threat Harvester**: NPCI QR code URI parser; 2-Tier Indian UPI regex engine; URLhaus reputation and domain heuristic scorer.
 * **Tier 5: Persistence & SOC Dashboard**: MongoDB Atlas database storing transcripts and IOC profiles; React SOC console with 1-click firewall controls.
@@ -76,9 +76,9 @@ Use this content directly inside your presentation template: **`Major FINAL temp
 ---
 
 ### SLIDE 8: Multi-Modal Threat Extraction & Enrichment
-* **NPCI Dynamic QR URI Decoding**:
+* **NPCI Dynamic QR URI Parsing**:
   - Scammers send QR images instead of text to bypass spam filters.
-  - The honeypot decodes binary payloads: `upi://pay?pa=scammer@bank&pn=Fraudster&am=5000&mc=0000`.
+  - The backend parser unpacks pre-decoded UPI deep-link payloads: `upi://pay?pa=scammer@bank&pn=Fraudster&am=5000&mc=0000` (upstream image decoding/OCR feeds the payload).
   - Automatically parses Virtual Payment Address (VPA), payee merchant name, and requested amount.
 * **Threat Enrichment Pipeline**:
   - Ingests URLs and queries the open **URLhaus (Abuse.ch)** API.
@@ -115,16 +115,16 @@ Use this content directly inside your presentation template: **`Major FINAL temp
 
 ---
 
-### SLIDE 11: Real-World Conversation Case Studies
-* **Case Study 1 (Utility Power Disconnection Scam)**:
-  - Scammer threatened transformer line disconnection for Rs 3,450.
-  - Kamla Devi persona feigned app failure on `powerdiscom.bill@sbi`.
-  - Scammer was forced to disclose backup emergency account: `electricity.emergency@hdfcbank`.
-* **Case Study 2 (YouTube Task Scam)**:
-  - Scammer promised Rs 3,000–5,000 daily; Rohan Sharma persona pretended to like videos.
-  - Extracted recruiter Telegram handle `@HrPriyaOnline`, phishing portal, and corporate ICICI mule UPI `viptasks.reward@icici`.
-* **Case Study 3 (Multi-Modal Dynamic QR Scam)**:
-  - Decoded Axis Bank KYC freeze QR code and Paytm emergency settlement QR code directly from binary buffers.
+### SLIDE 11: Scripted Conversation Case Studies (Test Data)
+* **Case Study 1 (Electricity Disconnection Scam — 7 Turns, Kamla Devi)**:
+  - Scripted scammer threatened power cut at 9:30 PM for Rs 3,450.
+  - Kamla Devi persona feigned a PhonePe error on `powerdiscom.bill@sbi`.
+  - Scammer disclosed backup UPI: `electricity.emergency@hdfcbank`.
+* **Case Study 2 (YouTube Task Scam — 6 Turns, Rohan Sharma)**:
+  - Scripted recruiter offered Rs 2,500–5,000/day for video likes and Google Maps reviews.
+  - Extracted phishing portal `https://youtube-brand-booster.biz/client9` and deposit UPI `viptasks.reward@icici`.
+* **QR / OCR Scope Note**:
+  - Module parses pre-decoded `upi://pay` URIs and OCR text; upstream image decoding is listed under Future Work.
 
 ---
 
@@ -142,7 +142,7 @@ Use this content directly inside your presentation template: **`Major FINAL temp
 * **Conclusion**:
   - Successfully designed, implemented, and validated an autonomous agentic honeypot.
   - Shifted cyber fraud economics from passive victim loss to active adversary resource exhaustion.
-  - Harvested real forensic IOCs with zero marginal API cost using Groq LPUs.
+  - Extracted test IOCs cleanly as structured JSON with zero marginal API cost using Groq LPUs.
 * **Future Work**:
   - Integration with Voice AI for automated telephony / IVR scam call defense.
   - Reinforcement Learning (RL) to dynamically maximize attacker stalling duration.
