@@ -6,10 +6,10 @@
  * 4. Threat Intelligence Enrichment (URLhaus & Domain Heuristics)
  */
 
-import { PERSONAS } from './agent/src/config/persona.js';
-import { calculateHumanDelay, injectHumanTypos } from './agent/src/utils/antiFingerprint.js';
-import { parseUpiUri, extractMultiModalThreats } from './agent/src/utils/multimodalExtractor.js';
-import { inspectDomainHeuristics } from './backend/src/utils/threatEnricher.js';
+import { PERSONAS } from '../agent/src/config/persona.js';
+import { calculateHumanDelay, injectHumanTypos } from '../agent/src/utils/antiFingerprint.js';
+import { parseUpiUri, extractMultiModalThreats } from '../agent/src/utils/multimodalExtractor.js';
+import { inspectDomainHeuristics } from '../backend/src/utils/threatEnricher.js';
 
 console.log("==================================================");
 console.log("🧪 RUNNING HONEYPOT UPGRADE VALIDATION SUITE");

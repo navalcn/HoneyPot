@@ -15,9 +15,14 @@
 
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-if (!process.env.GROQ_API_KEY && fs.existsSync('backend/.env')) {
-  const envContent = fs.readFileSync('backend/.env', 'utf-8');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const envPath = path.join(__dirname, '..', 'backend', '.env');
+
+if (!process.env.GROQ_API_KEY && fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, 'utf-8');
   for (const line of envContent.split('\n')) {
     const trimmed = line.trim();
     if (trimmed && !trimmed.startsWith('#') && trimmed.includes('=')) {
@@ -574,7 +579,8 @@ async function main() {
     liveSessions: liveSessionResults
   };
 
-  fs.writeFileSync("real_evaluation_results.json", JSON.stringify(finalSummary, null, 2));
+  const outPath = path.join(__dirname, '..', 'real_evaluation_results.json');
+  fs.writeFileSync(outPath, JSON.stringify(finalSummary, null, 2));
   console.log("\n================================================================================");
   console.log("🎉 REAL EVALUATION COMPLETED SUCCESSFULLY!");
   console.log("Results saved to: real_evaluation_results.json");

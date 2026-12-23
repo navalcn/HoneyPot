@@ -113,15 +113,15 @@ docker run -it --rm `
 From the project root:
 ```powershell
 # 1. Deterministic module checks (personas, delays, typos, QR/OCR parser, domain heuristics)
-node verify_upgrades.mjs
+node scripts/verify_upgrades.mjs
 
 # 2. Local unit benchmark (keyword stub — not LLM accuracy)
-node evaluate_ieee_benchmark.mjs
+node scripts/evaluate_ieee_benchmark.mjs
 
 # 3. Simulated multi-turn scam chats against running backend:3000
-node simulate_real_chat.mjs electricity_scam
-node simulate_real_chat.mjs task_job_scam
-node simulate_real_chat.mjs qr_code_scam
+node scripts/simulate_real_chat.mjs electricity_scam
+node scripts/simulate_real_chat.mjs task_job_scam
+node scripts/simulate_real_chat.mjs qr_code_scam
 ```
 
 ### Live Telegram Test Checklist
@@ -169,6 +169,6 @@ node simulate_real_chat.mjs qr_code_scam
 ## 7. Next Optional Upgrades (After Live Testing)
 
 1. Add a Telegram **`sendChatAction: typing`** node before `Wait (Human Typing Delay)` in n8n so the bot shows *"typing..."* while waiting.
-2. Add **live DB telemetry inspection** via `node collect_live_metrics.mjs` to review real responses and tune `temperature` or typo rates in `agent/src/graphGroq.js` & `agent/src/utils/antiFingerprint.js`.
+2. Add **live DB telemetry inspection** via `node scripts/collect_live_metrics.mjs` to review real responses and tune `temperature` or typo rates in `agent/src/graphGroq.js` & `agent/src/utils/antiFingerprint.js`.
 3. Optionally display `delayBreakdown` (`readingMs`, `thinkingMs`, `typingMs`, `jitterMs`) and `endReason` right in the React Dashboard transcript panel for demo visibility.
 4. Optionally enable **double-message bursts** (splitting short replies like `"wait one sec"` → 3 s → `"app is stuck loading"`).

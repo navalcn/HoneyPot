@@ -4,8 +4,8 @@
  * NOTE: Experiment 1 uses a simple keyword-heuristic stub to verify the local
  * evaluation harness & persona routing logic — it is NOT a measurement of LLM
  * classification accuracy. For live Groq LPU evaluation, run:
- *   - node run_full_80_live_test.mjs   (80-sample live backend benchmark)
- *   - node run_real_evaluation.mjs     (live Groq 80-sample + adversary sessions)
+ *   - node scripts/run_full_80_live_test.mjs   (80-sample live backend benchmark)
+ *   - node scripts/run_real_evaluation.mjs     (live Groq 80-sample + adversary sessions)
  *
  * Tests covered here:
  * 1. Deterministic keyword routing sanity check (12 scenarios)
@@ -14,9 +14,9 @@
  * 4. Domain heuristic risk scorer sanity check
  */
 
-import { calculateHumanDelay } from './agent/src/utils/antiFingerprint.js';
-import { extractMultiModalThreats } from './agent/src/utils/multimodalExtractor.js';
-import { inspectDomainHeuristics } from './backend/src/utils/threatEnricher.js';
+import { calculateHumanDelay } from '../agent/src/utils/antiFingerprint.js';
+import { extractMultiModalThreats } from '../agent/src/utils/multimodalExtractor.js';
+import { inspectDomainHeuristics } from '../backend/src/utils/threatEnricher.js';
 
 // 1. Curated Benchmark Dataset (Real-world Indian Cybercrime Scenarios + Benign Controls)
 const BENCHMARK_DATASET = [

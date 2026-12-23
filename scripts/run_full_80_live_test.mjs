@@ -11,6 +11,11 @@
  */
 
 import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const BACKEND_URL = "http://localhost:3000/api/honeypot/incoming";
 
@@ -347,7 +352,8 @@ async function run() {
     sampleResults: results
   };
 
-  fs.writeFileSync("live_80_database_evaluation.json", JSON.stringify(summary, null, 2));
+  const outPath = path.join(__dirname, '..', 'live_80_database_evaluation.json');
+  fs.writeFileSync(outPath, JSON.stringify(summary, null, 2));
 
   console.log("\n================================================================================");
   console.log("🎉 LIVE DATABASE INGESTION & EVALUATION COMPLETE!");

@@ -16,12 +16,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Create require resolved to backend/ where mongoose and dotenv are installed
-const backendRequire = createRequire(path.join(__dirname, 'backend', 'package.json'));
+const repoRoot = path.join(__dirname, '..');
+const backendRequire = createRequire(path.join(repoRoot, 'backend', 'package.json'));
 const mongoose = backendRequire('mongoose');
 const dotenv = backendRequire('dotenv');
 
 // Load env from backend/.env
-dotenv.config({ path: path.join(__dirname, 'backend', '.env') });
+dotenv.config({ path: path.join(repoRoot, 'backend', '.env') });
 
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/honeypot";
 

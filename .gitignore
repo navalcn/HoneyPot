@@ -1,5 +1,7 @@
-# Dependencies & virtual environments
+# Dependencies, build outputs & virtual environments
 node_modules/
+dist/
+dashboard/dist/
 pptx_env/
 venv/
 .venv/
@@ -11,10 +13,23 @@ __pycache__/
 .env.local
 !.env.example
 
-# College templates and reference PDFs
+# Academic papers, LaTeX & college submission artifacts
+*.tex
+*.aux
+*.bbl
+*.blg
+*.out
+*.toc
+IEEE_RESEARCH_PAPER.md
+Honeypot IEEE Paper.pdf
+Honeypot_Report_Final.pdf
+Honeypot_Report_Final.docx
+Poster.pdf
+Major_FINAL_Presentation*.pptx
 Major_Project_Phase3_PPT.pptx
 Open day_Poster_Presentation_Template.pptx
 Major FINAL temp.pptx
+Naval C N.docx
 
 # Temporary test & scratch artifacts
 test_out.pptx
